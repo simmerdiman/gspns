@@ -258,7 +258,7 @@ async function load() {
   msg("Загружаю расписание…");
   const [data, st] = await Promise.all([
     fetch("network.json", { cache: "no-cache" }).then(r => r.json()),
-    fetch("/api/status").then(r => r.json()).catch(() => ({})),
+    location.port === "8766" ? fetch("/api/status").then(r => r.json()).catch(() => ({})) : {},   // local server only
   ]);
   net = new Planner.Network(data);
   status = st;
