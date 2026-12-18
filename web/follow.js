@@ -116,6 +116,7 @@ window.Follow = (() => {
   function setLeg(i) {
     st.leg = Math.max(0, Math.min(legs().length - 1, i));
     st.prog = -Infinity;
+    st.manual = false;
     persist();
     update();
   }
@@ -168,7 +169,10 @@ window.Follow = (() => {
     if (fix) {
       if (l.type === "ride") {
         const r = project(l, fix);
-        if (r.d < Math.max(60, fix.acc + 30)) st.prog = Math.max(st.prog, r.p);
+        if (r.d < Math.max(60, fix.acc + 30)) {
+          st.prog = st.manual ? r.p : Math.max(st.prog, r.p);   // GPS is back: it overrides a stop marked by hand
+          st.manual = false;
+        }
         if (st.prog >= l.to - 0.08 && st.leg < legs().length - 1) { setLeg(st.leg + 1); return; }
       } else {
         const next = legs()[st.leg + 1];
@@ -303,7 +307,7 @@ window.Follow = (() => {
     if (stopRow && cur().type === "ride") {
       const i = +stopRow.dataset.stop, l = cur();
       if (i >= l.to) { setLeg(st.leg + 1); return; }
-      st.prog = i; persist(); update();
+      st.prog = i; st.manual = true; persist(); update();
     }
   });
   const sheetH = () => document.documentElement.style.setProperty("--sheet-h", $("follow-sheet").offsetHeight + "px");
