@@ -3,7 +3,8 @@ html, body { margin: 0; height: 100%; font: 15px/1.4 system-ui, "Segoe UI", sans
 body { display: flex; }
 #panel { width: 410px; max-width: 100%; height: 100%; overflow-y: auto; padding: 14px 16px; background: #fff;
   border-right: 1px solid #d9dee5; z-index: 2; }
-#map { flex: 1; height: 100%; }
+#map-wrap { flex: 1; height: 100%; position: relative; }
+#map { width: 100%; height: 100%; }
 h1 { font-size: 18px; margin: 0 0 12px; }
 .field { position: relative; margin-bottom: 10px; }
 .field label { display: block; font-size: 12px; color: #5c6773; margin-bottom: 2px; }
@@ -47,5 +48,44 @@ button:hover { background: #e9edf3; }
 @media (max-width: 760px) {
   body { flex-direction: column; }
   #panel { width: 100%; height: auto; max-height: 58%; border-right: 0; border-bottom: 1px solid #d9dee5; }
-  #map { height: auto; }
+  #map-wrap { height: auto; flex: 1; }
+  body.following #panel { max-height: 44%; }
 }
+
+#me { position: absolute; right: 12px; bottom: 28px; z-index: 1000; width: 44px; height: 44px; border-radius: 50%;
+  font-size: 22px; padding: 0; background: #fff; box-shadow: 0 2px 8px #0003; }
+.sugg li.title { cursor: default; font-size: 12px; color: #6b7682; background: #f7f8fa; }
+#favs { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0 6px; }
+#favs .hint { font-size: 12px; color: #8a949e; }
+.fav { padding: 5px 10px; border-radius: 16px; font-size: 14px; background: #fff7e0; border-color: #f0d68a; }
+.fav.edit { background: #f4f6f9; border-color: #c5ccd6; }
+.fav .x { color: #b42318; font-weight: 700; }
+#history { margin-top: 12px; }
+.hist-title { font-size: 13px; font-weight: 600; color: #5c6773; margin-bottom: 4px; display: flex; justify-content: space-between; }
+.link { border: 0; background: none; color: #2f6fdd; padding: 0; font-size: 12px; }
+.hist { display: flex; justify-content: space-between; gap: 8px; padding: 7px 4px; border-top: 1px solid #eef1f4; cursor: pointer; font-size: 14px; }
+.hist:hover { background: #f4f7fc; }
+.hist small { color: #8a949e; white-space: nowrap; }
+.go-btn { width: 100%; margin-top: 8px; background: #2b8a3e; border-color: #2b8a3e; color: #fff; font-weight: 600; padding: 10px; }
+.go-btn:hover { background: #237032; }
+#follow-card { border-radius: 10px; padding: 12px 14px; background: #f4f7fc; border: 1px solid #d5e0f2; }
+#follow-card .step { font-size: 12px; color: #6b7682; margin-bottom: 4px; }
+#follow-card .big { font-size: 20px; font-weight: 700; margin-bottom: 4px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+#follow-card .big.alert { color: #fff; background: #c92a2a; border-radius: 8px; padding: 6px 10px; animation: pulse 1s infinite alternate; }
+#follow-card .big.ok { color: #2b8a3e; }
+#follow-card .sub { margin-top: 4px; font-size: 14px; color: #3d4752; }
+#follow-card .gps { margin-top: 6px; font-size: 12px; color: #6b7682; }
+#follow-card .gps.warn { color: #b26b00; }
+@keyframes pulse { from { opacity: 1; } to { opacity: .75; } }
+.follow-btns { display: flex; gap: 6px; margin: 8px 0; }
+.follow-btns button { flex: 1; }
+#f-stop { color: #b42318; }
+.stops .st { display: flex; gap: 10px; padding: 4px 6px; border-left: 3px solid #2f6fdd; font-size: 14px; }
+.stops .st .t { flex: 0 0 46px; color: #8a6d00; font-variant-numeric: tabular-nums; }
+.stops .st.passed { color: #9aa3ad; border-left-color: #d0d5db; }
+.stops .st.passed .t { color: #b5bcc4; }
+.stops .st.exit { font-weight: 700; }
+.stops .st.board { font-weight: 600; }
+.legs-all .done { opacity: .5; }
+.legs-all .cur { background: #eef4ff; border-radius: 6px; }
+@media (max-width: 760px) { input, select { font-size: 16px; } }   /* iOS zooms into smaller inputs */

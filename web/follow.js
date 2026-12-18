@@ -1,0 +1,284 @@
+// "Еду" mode: follows the chosen journey with live GPS - where I am on the route, next stop,
+// stops left to the exit, a beep before the exit, automatic switch walk -> bus -> walk.
+"use strict";
+
+window.Follow = (() => {
+  const K = "gspns.follow";
+  let st = null;              // {j, plan:{from,to,date}, built, leg, prog, auto, alerted, started}
+  let timer = null, wake = null, actx = null, lastDrawKey = "";
+
+  const active = () => !!st;
+  const legs = () => st.j.legs;
+  const cur = () => legs()[st.leg];
+  const nowSec = () => (Date.now() - st.plan.date) / 1000;
+  const freshFix = () => me.pos && Date.now() - me.pos.t < 30000 && me.pos.acc < 150 ? me.pos : null;
+
+  // ---------------------------------------------------------- geometry
+  function prep(P) {
+    if (P._stopArc) return;
+    shapeSlice(P, 0, 0);                         // builds P._idx (nearest shape vertex per stop)
+    const arc = [0];
+    for (let i = 1; i < P.shape.length; i++) arc.push(arc[i - 1] + Planner.dist(P.shape[i - 1][0], P.shape[i - 1][1], P.shape[i][0], P.shape[i][1]));
+    P._arc = arc;
+    P._stopArc = P._idx.map(i => arc[i]);
+  }
+
+  // position on a ride leg as a fractional stop index (5.4 = 40 % between stop 5 and 6) + distance off the route
+  function project(l, fix) {
+    const P = net.pats[l.p];
+    prep(P);
+    const n = P.stops.length;
+    const v0 = P._idx[Math.max(0, l.from - 1)], v1 = P._idx[Math.min(n - 1, l.to + 1)];
+    const k = Math.cos(fix.lat * Math.PI / 180);
+    const X = lo => lo * 111320 * k, Y = la => la * 110540;
+    const px = X(fix.lon), py = Y(fix.lat);
+    let best = { d: Infinity, arc: 0 };
+    for (let i = v0; i < v1; i++) {
+      const ax = X(P.shape[i][1]), ay = Y(P.shape[i][0]), bx = X(P.shape[i + 1][1]), by = Y(P.shape[i + 1][0]);
+      const dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy || 1e-9;
+      const t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / L2));
+      const d = Math.hypot(px - ax - t * dx, py - ay - t * dy);
+      if (d < best.d) best = { d, arc: P._arc[i] + t * Math.sqrt(L2) };
+    }
+    if (v0 === v1) best = { d: Planner.dist(fix.lat, fix.lon, net.lat[P.stops[l.from]], net.lon[P.stops[l.from]]), arc: P._stopArc[l.from] };
+    // arc -> fractional stop index
+    const SA = P._stopArc;
+    let p = l.from;
+    if (best.arc <= SA[Math.max(0, l.from - 1)]) p = Math.max(0, l.from - 1);
+    else for (let i = Math.max(0, l.from - 1); i < Math.min(n - 1, l.to + 1); i++) {
+      if (best.arc >= SA[i] && best.arc <= SA[i + 1]) { p = i + (SA[i + 1] > SA[i] ? (best.arc - SA[i]) / (SA[i + 1] - SA[i]) : 0); break; }
+      p = i + 1;
+    }
+    return { p, d: best.d };
+  }
+
+  // scheduled seconds from the trip start at a fractional stop index
+  function offsAt(P, p) {
+    const i = Math.max(0, Math.min(P.offs.length - 1, Math.floor(p)));
+    const f = p - i;
+    return i + 1 < P.offs.length ? P.offs[i] + f * (P.offs[i + 1] - P.offs[i]) : P.offs[i];
+  }
+
+  // ---------------------------------------------------------- start / stop / persist
+  function start(j, plan) {
+    st = { j, plan: { from: plan.from, to: plan.to, date: +plan.date }, built: net.data.built,
+      leg: 0, prog: -Infinity, auto: true, alerted: {}, started: Date.now() };
+    unlockAudio();
+    begin();
+  }
+
+  function begin() {
+    startWatch();
+    requestWake();
+    document.body.classList.add("following");
+    $("plan-view").hidden = true;
+    $("follow-view").hidden = false;
+    clearInterval(timer);
+    timer = setInterval(update, 3000);
+    lastDrawKey = "";
+    map.invalidateSize();
+    update();
+    const f = freshFix();
+    if (f) map.setView([f.lat, f.lon], 17);
+    else { drawJourney(st.j, st.plan); fitAll(); }
+  }
+
+  function stop() {
+    st = null;
+    localStorage.removeItem(K);
+    clearInterval(timer);
+    if (wake) { wake.release().catch(() => {}); wake = null; }
+    document.body.classList.remove("following");
+    $("plan-view").hidden = false;
+    $("follow-view").hidden = true;
+    map.invalidateSize();
+    drawPins();
+    if (lastPlan) render(); else routeLayer.clearLayers();
+  }
+
+  function persist() {
+    if (!st) return;
+    try { localStorage.setItem(K, JSON.stringify({ ...st, prog: Number.isFinite(st.prog) ? st.prog : null })); } catch { /* full */ }
+  }
+
+  function restore() {
+    let s;
+    try { s = JSON.parse(localStorage.getItem(K)); } catch { s = null; }
+    if (!s) return;
+    // same timetable build, started less than 4 h ago and not finished long ago
+    if (s.built !== net.data.built || Date.now() - s.started > 4 * 3600e3 || (Date.now() - s.plan.date) / 1000 > s.j.arrive + 1800) {
+      localStorage.removeItem(K);
+      return;
+    }
+    st = { ...s, prog: s.prog === null ? -Infinity : s.prog, auto: true };
+    begin();
+  }
+
+  function setLeg(i) {
+    st.leg = Math.max(0, Math.min(legs().length - 1, i));
+    st.prog = -Infinity;
+    persist();
+    update();
+  }
+
+  // ---------------------------------------------------------- wake lock + sound
+  async function requestWake() {
+    try { if (navigator.wakeLock && !wake) { wake = await navigator.wakeLock.request("screen"); wake.addEventListener("release", () => { wake = null; }); } } catch { /* not allowed */ }
+  }
+  document.addEventListener("visibilitychange", () => { if (st && document.visibilityState === "visible") { requestWake(); update(); } });
+
+  function unlockAudio() {
+    try {
+      actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+      if (actx.state === "suspended") actx.resume();
+      const o = actx.createOscillator(), g = actx.createGain();       // silent tick unlocks iOS audio
+      g.gain.value = 0; o.connect(g).connect(actx.destination); o.start(); o.stop(actx.currentTime + 0.01);
+    } catch { actx = null; }
+  }
+
+  function beep(times) {
+    if (navigator.vibrate) navigator.vibrate([200, 100, 200, 100, 400]);
+    if (!actx) return;
+    for (let i = 0; i < times; i++) {
+      const t = actx.currentTime + i * 0.35;
+      const o = actx.createOscillator(), g = actx.createGain();
+      o.frequency.value = i % 2 ? 660 : 880;
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.4, t + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.28);
+      o.connect(g).connect(actx.destination);
+      o.start(t); o.stop(t + 0.3);
+    }
+  }
+
+  // ---------------------------------------------------------- tracking
+  function onPos(fix) {
+    if (!st) return;
+    update();
+    if (st.auto) map.panTo([fix.lat, fix.lon], { animate: true });
+  }
+
+  function recenter() { if (st) st.auto = true; }
+  map.on("dragstart", () => { if (st) st.auto = false; });
+
+  function update() {
+    if (!st) return;
+    const fix = freshFix();
+    let l = cur();
+    // ---- automatic leg switching
+    if (fix) {
+      if (l.type === "ride") {
+        const r = project(l, fix);
+        if (r.d < Math.max(60, fix.acc + 30)) st.prog = Math.max(st.prog, r.p);
+        if (st.prog >= l.to - 0.08 && st.leg < legs().length - 1) { setLeg(st.leg + 1); return; }
+      } else {
+        const next = legs()[st.leg + 1];
+        if (next && next.type === "ride") {
+          const r = project(next, fix);
+          const moving = fix.speed == null || fix.speed > 2.5;
+          if (r.d < 50 && r.p > next.from + 0.3 && moving) { setLeg(st.leg + 1); return; }
+        }
+        const [la, lo] = pt(l.to, st.plan);
+        if (l.to !== "dest" && Planner.dist(fix.lat, fix.lon, la, lo) < 20 && next && next.type === "walk") { setLeg(st.leg + 1); return; }
+      }
+    }
+    // no GPS on the bus: move along the route by the (estimated) timetable
+    if (!fix && l.type === "ride") {
+      const P = net.pats[l.p], t = nowSec() - l.start;
+      if (t >= P.offs[l.from]) {
+        let p = l.from;
+        while (p < l.to && P.offs[p + 1] <= t) p++;
+        if (p < l.to) p += (t - P.offs[p]) / Math.max(1, P.offs[p + 1] - P.offs[p]);
+        st.prog = Math.max(st.prog, Math.min(p, l.to - 0.1));
+      }
+    }
+    persist();
+    renderCard(fix);
+    redraw();
+  }
+
+  function stopsAhead(l) {
+    // list of the stops of the current ride with their state
+    const P = net.pats[l.p];
+    const out = [];
+    for (let i = l.from; i <= l.to; i++) out.push({ i, name: net.name[P.stops[i]], t: l.start + P.offs[i], passed: st.prog >= i + 0.05 && i < l.to || st.prog >= l.to - 0.08 && i === l.to });
+    return out;
+  }
+
+  function renderCard(fix) {
+    const l = cur(), now = nowSec();
+    const card = $("follow-card");
+    const gps = fix ? `GPS ±${Math.round(fix.acc)} м · ${Math.max(0, Math.round((Date.now() - fix.t) / 1000))} с назад`
+      : "нет свежего GPS — показываю по расписанию";
+    const step = `Шаг ${st.leg + 1} из ${legs().length}`;
+    let html = "", list = "";
+
+    if (l.type === "walk") {
+      const target = stopName(l.to, st.plan);
+      const [la, lo] = pt(l.to, st.plan);
+      const d = fix ? Planner.dist(fix.lat, fix.lon, la, lo) : null;
+      const next = legs()[st.leg + 1];
+      if (l.to === "dest") {
+        const there = d !== null && d < 40;
+        html = there ? `<div class="big ok">Вы на месте 🎉</div><div>${esc(target)}</div>`
+          : `<div class="big">🚶 До места назначения ${d !== null ? fmtDist(d * 1.2) : ""}</div><div>${esc(target)}</div>
+             <div class="sub">≈ ${mins((d !== null ? d * 1.3 : l.m * 1.3) / 1.25)} мин пешком</div>`;
+      } else {
+        const P = next && next.type === "ride" ? net.pats[next.p] : null;
+        const wait = P ? next.dep - now : null;
+        const at = d !== null && d < 35;
+        html = `<div class="big">${at ? "🚏 Вы на остановке" : "🚶 Идите к остановке"}</div>
+          <div><b>${esc(target)}</b>${d !== null && !at ? ` · ${fmtDist(d * 1.2)}` : ""}</div>`;
+        if (P) html += `<div class="sub">${lineChip(P.line)} → ${esc(P.head.split(" - ").at(-1))} в ${next.from === 0 ? "" : "~"}${fmt(next.dep)}
+          ${wait > 60 ? `(через ${mins(wait)} мин)` : wait > -120 ? "(подходит)" : "(по расписанию уже ушёл — ждите следующий)"}</div>`;
+      }
+    } else {
+      const P = net.pats[l.p];
+      const head = P.head.split(" - ").at(-1);
+      const exitName = net.name[P.stops[l.to]];
+      const boarded = st.prog >= l.from + 0.15;
+      if (!boarded) {
+        const wait = l.dep - now;
+        html = `<div class="big">${lineChip(P.line)} Ждите автобус</div>
+          <div>→ ${esc(head)} · ${l.from === 0 ? "" : "~"}${fmt(l.dep)} ${wait > 60 ? `(через ${mins(wait)} мин)` : ""}</div>
+          <div class="sub">Остановка: ${esc(net.name[P.stops[l.from]])} · выход: <b>${esc(exitName)}</b> (${l.to - l.from} ост.)</div>`;
+      } else {
+        const passed = Math.floor(st.prog + 0.05);
+        const left = Math.max(0, l.to - passed);
+        const nextIdx = Math.min(l.to, passed + 1);
+        const remain = offsAt(P, l.to) - offsAt(P, Math.max(st.prog, l.from));
+        const exitNext = left === 1;
+        if (exitNext && !st.alerted[st.leg]) { st.alerted[st.leg] = true; beep(4); }
+        html = `<div class="big ${exitNext ? "alert" : ""}">${exitNext ? "🔔 Выходите на следующей!" : left === 0 ? "🔔 Ваша остановка — выходите" : `${lineChip(P.line)} Осталось ${left} ${plural(left, "остановка", "остановки", "остановок")}`}</div>
+          <div>Следующая: <b>${esc(net.name[P.stops[nextIdx]])}</b></div>
+          <div class="sub">Выход: <b>${esc(exitName)}</b> · ≈ ${mins(remain)} мин (~${fmt(l.arr)} по расписанию)</div>`;
+      }
+      list = `<div class="stops">${stopsAhead(l).map(s => `<div class="st ${s.passed ? "passed" : ""} ${s.i === l.to ? "exit" : ""} ${s.i === l.from ? "board" : ""}">
+          <span class="t">${s.i === l.from && l.from === 0 ? "" : "~"}${fmt(s.t)}</span><span>${esc(s.name)}</span></div>`).join("")}</div>`;
+    }
+    card.innerHTML = `<div class="step">${step} · приезд ~${fmt(st.j.arrive)}</div>${html}<div class="gps ${fix ? "" : "warn"}">${gps}</div>`;
+    $("follow-legs").innerHTML = list || `<div class="legs-all">${legs().map((x, i) => `<div class="${i === st.leg ? "cur" : i < st.leg ? "done" : ""}">${legHtml(x, st.plan)}</div>`).join("")}</div>`;
+    $("f-prev").disabled = st.leg === 0;
+    $("f-next").disabled = st.leg === legs().length - 1;
+  }
+
+  function plural(n, one, few, many) {
+    const m10 = n % 10, m100 = n % 100;
+    return m10 === 1 && m100 !== 11 ? one : m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14) ? few : many;
+  }
+
+  function redraw() {
+    const key = `${st.leg}:${Math.floor(st.prog + 0.05)}`;
+    if (key === lastDrawKey) return;
+    lastDrawKey = key;
+    pinLayer.clearLayers();
+    L.marker(pt("dest", st.plan), { icon: pinIcon("📍") }).addTo(pinLayer);
+    drawJourney(st.j, st.plan, (li, i) => li < st.leg || (li === st.leg && st.prog >= i + 0.05));
+  }
+
+  $("f-prev").onclick = () => setLeg(st.leg - 1);
+  $("f-next").onclick = () => setLeg(st.leg + 1);
+  $("f-stop").onclick = () => stop();
+
+  return { start, stop, restore, onPos, active, recenter };
+})();

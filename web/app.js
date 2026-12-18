@@ -3,8 +3,21 @@
 const $ = id => document.getElementById(id);
 const COLORS = ["#2f6fdd", "#d9480f", "#2b8a3e", "#ae3ec9", "#c92a2a", "#1098ad", "#e67700", "#5f3dc4"];
 let net = null, status = null;
-const place = { from: null, to: null };      // {name, lat, lon}
+const place = { from: null, to: null };      // {name, lat, lon, gps?}
 let lastPlan = null, selected = 0;
+
+// ---------------------------------------------------------------- helpers
+const fmt = s => { s = Math.round(s / 60) * 60; s = ((s % 86400) + 86400) % 86400; return `${String(Math.floor(s / 3600)).padStart(2, "0")}:${String(Math.floor(s / 60) % 60).padStart(2, "0")}`; };
+const mins = s => Math.max(1, Math.round(s / 60));
+const fmtDate = iso => iso.split("-").reverse().join(".");
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const fmtDist = m => m < 1000 ? `${Math.round(m / 10) * 10} м` : `${(m / 1000).toFixed(1)} км`;
+function lineColor(line) {
+  let h = 0;
+  for (const c of line) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  return COLORS[h % COLORS.length];
+}
+function msg(text, err) { $("msg").textContent = text; $("msg").className = err ? "err" : ""; }
 
 // ---------------------------------------------------------------- map
 const map = L.map("map", { zoomControl: true }).setView([45.2551, 19.8452], 13);
@@ -17,11 +30,12 @@ const pinIcon = ch => L.divIcon({ className: "pin", html: ch, iconSize: [26, 26]
 
 function drawPins() {
   pinLayer.clearLayers();
-  if (place.from) L.marker([place.from.lat, place.from.lon], { icon: pinIcon("🟢") }).addTo(pinLayer).bindTooltip("Откуда: " + place.from.name);
+  if (place.from && !place.from.gps) L.marker([place.from.lat, place.from.lon], { icon: pinIcon("🟢") }).addTo(pinLayer).bindTooltip("Откуда: " + place.from.name);
   if (place.to) L.marker([place.to.lat, place.to.lon], { icon: pinIcon("📍") }).addTo(pinLayer).bindTooltip("Куда: " + place.to.name);
 }
 
 map.on("click", e => {
+  if (window.Follow && Follow.active()) return;
   const { lat, lng } = e.latlng;
   const div = document.createElement("div");
   const b1 = Object.assign(document.createElement("button"), { textContent: "Отсюда" });
@@ -29,7 +43,7 @@ map.on("click", e => {
   b2.style.marginLeft = "6px";
   div.append(b1, b2);
   const pop = L.popup().setLatLng(e.latlng).setContent(div).openOn(map);
-  const pick = async which => {
+  const pick = which => {
     map.closePopup(pop);
     setPlace(which, { name: `${lat.toFixed(5)}, ${lng.toFixed(5)}`, lat, lon: lng });
     reverseName(which);
@@ -47,12 +61,70 @@ async function reverseName(which) {
   } catch { /* keep coordinates */ }
 }
 
+// ---------------------------------------------------------------- live position
+// watchPosition with high accuracy: the browser sends a fix every 1-2 s while the page is open.
+const me = { pos: null, watchId: null, dot: null, ring: null, waiters: [] };
+
+function startWatch() {
+  if (me.watchId !== null || !navigator.geolocation) return;
+  me.watchId = navigator.geolocation.watchPosition(onPos, err => {
+    if (err.code === 1) {           // permission denied: no point in watching
+      navigator.geolocation.clearWatch(me.watchId);
+      me.watchId = null;
+      msg("Геопозиция запрещена в настройках браузера. Введите адрес «Откуда».", true);
+    }
+  }, { enableHighAccuracy: true, maximumAge: 0, timeout: 30000 });
+}
+
+function onPos(p) {
+  const c = p.coords;
+  const fix = { lat: c.latitude, lon: c.longitude, acc: c.accuracy || 50, t: p.timestamp || Date.now(),
+    speed: c.speed, heading: c.heading };
+  // a much worse fix right after a good one is usually a cell/wifi jump: skip it
+  if (me.pos && fix.acc > Math.max(60, me.pos.acc * 3) && fix.t - me.pos.t < 15000) return;
+  me.pos = fix;
+  const ll = [fix.lat, fix.lon];
+  if (!me.dot) {
+    me.ring = L.circle(ll, { radius: fix.acc, color: "#2f6fdd", weight: 1, fillOpacity: .12, interactive: false }).addTo(map);
+    me.dot = L.circleMarker(ll, { radius: 8, color: "#fff", weight: 3, fillColor: "#2f6fdd", fillOpacity: 1 }).addTo(map);
+  } else {
+    me.ring.setLatLng(ll).setRadius(fix.acc);
+    me.dot.setLatLng(ll);
+  }
+  if (place.from && place.from.gps) { place.from.lat = fix.lat; place.from.lon = fix.lon; }
+  me.waiters.splice(0).forEach(f => f(fix));
+  if (window.Follow) Follow.onPos(fix);
+}
+
+function waitFix(ms) {
+  if (me.pos && Date.now() - me.pos.t < 120000) return Promise.resolve(me.pos);
+  startWatch();
+  return new Promise(res => {
+    me.waiters.push(res);
+    setTimeout(() => res(me.pos), ms);
+  });
+}
+
+function useGps() {
+  startWatch();
+  setPlace("from", { name: "Моё местоположение", gps: true, lat: me.pos ? me.pos.lat : 0, lon: me.pos ? me.pos.lon : 0 });
+}
+
+$("gps").onclick = () => { useGps(); if (place.to) search(); };
+$("me").onclick = () => {
+  startWatch();
+  if (window.Follow && Follow.active()) Follow.recenter();
+  if (me.pos) map.setView([me.pos.lat, me.pos.lon], Math.max(map.getZoom(), 16));
+  else waitFix(10000).then(p => p && map.setView([p.lat, p.lon], 16));
+};
+
 // ---------------------------------------------------------------- address fields
 function setPlace(which, p) {
   place[which] = p;
   $(which).value = p ? p.name : "";
   hideSugg(which);
   drawPins();
+  if (which === "to" && window.Saved) Saved.updateStar();
 }
 function hideSugg(which) { $(which + "-sugg").style.display = "none"; }
 
@@ -76,40 +148,40 @@ async function geocode(which) {
   return null;
 }
 
-function showSugg(which, list) {
+function showSugg(which, list, title) {
   const ul = $(which + "-sugg");
-  ul.innerHTML = "";
+  ul.innerHTML = title ? `<li class="title">${esc(title)}</li>` : "";
   for (const r of list) {
     const li = document.createElement("li");
-    li.innerHTML = `${esc(r.name)}<small>${esc(r.full)}</small>`;
-    li.onmousedown = ev => { ev.preventDefault(); setPlace(which, r); msg(""); if (place.from && place.to) search(); };
+    li.innerHTML = `${r.icon ? r.icon + " " : ""}${esc(r.label || r.name)}<small>${esc(r.full || (r.label ? r.name : ""))}</small>`;
+    const pick = ev => {
+      ev.preventDefault();
+      if (r.gps) useGps(); else setPlace(which, { name: r.name, lat: r.lat, lon: r.lon });
+      msg("");
+      if (place.from && place.to) search();
+    };
+    li.onmousedown = pick;
+    li.ontouchstart = pick;
     ul.append(li);
   }
-  ul.style.display = "block";
+  ul.style.display = list.length ? "block" : "none";
 }
 
 for (const which of ["from", "to"]) {
-  $(which).addEventListener("input", () => { place[which] = null; hideSugg(which); });
-  $(which).addEventListener("blur", () => setTimeout(() => hideSugg(which), 150));
-}
-
-$("gps").onclick = () => locate(true);
-function locate(thenSearch) {
-  if (!navigator.geolocation) { msg("Браузер не даёт геопозицию.", true); return; }
-  msg("Определяю местоположение…");
-  navigator.geolocation.getCurrentPosition(pos => {
-    const { latitude: lat, longitude: lon } = pos.coords;
-    setPlace("from", { name: "Моё местоположение", lat, lon });
-    msg("");
-    if (thenSearch && place.to) search();
-  }, err => msg("Геопозиция недоступна (" + err.message + "). Введите адрес «Откуда».", true),
-  { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 });
+  $(which).addEventListener("input", () => {
+    place[which] = null;
+    if (which === "to" && window.Saved) Saved.updateStar();
+    if ($(which).value.trim()) hideSugg(which); else if (window.Saved) Saved.suggest(which);
+  });
+  $(which).addEventListener("focus", () => { if (!$(which).value.trim() && window.Saved) Saved.suggest(which); });
+  $(which).addEventListener("blur", () => setTimeout(() => hideSugg(which), 200));
 }
 
 $("swap").onclick = () => {
   const a = place.from, b = place.to, va = $("from").value, vb = $("to").value;
   place.from = b; place.to = a; $("from").value = vb; $("to").value = va;
   drawPins();
+  if (window.Saved) Saved.updateStar();
   if (place.from && place.to) search();
 };
 
@@ -127,53 +199,56 @@ $("form").onsubmit = ev => { ev.preventDefault(); search(); };
 // ---------------------------------------------------------------- search
 async function search() {
   if (!net) { msg("Расписание ещё загружается…"); return; }
-  const from = place.from || await geocode("from");
-  if (!from) { if (!$("from").value.trim()) msg("Укажите, откуда ехать (◎ — моё местоположение).", true); return; }
+  if (!place.from && !$("from").value.trim()) useGps();
+  let from = place.from || await geocode("from");
+  if (!from) return;
+  if (from.gps) {
+    msg("Определяю местоположение…");
+    const fix = await waitFix(12000);
+    if (!fix) { msg("Нет геопозиции. Введите адрес «Откуда».", true); return; }
+    from.lat = fix.lat; from.lon = fix.lon;
+  }
   const to = place.to || await geocode("to");
   if (!to) { if (!$("to").value.trim()) msg("Укажите, куда ехать.", true); return; }
   const when = $("when-mode").value === "dep" && $("when").value ? new Date($("when").value) : new Date();
   msg("Строю маршрут…");
   await new Promise(r => setTimeout(r, 10));
   const t = performance.now();
-  lastPlan = net.plan(from, to, when);
+  lastPlan = net.plan({ lat: from.lat, lon: from.lon }, { lat: to.lat, lon: to.lon }, when);
+  lastPlan.from = { ...from }; lastPlan.to = { ...to };
   selected = 0;
   render();
   const n = lastPlan.journeys.length;
   msg(n ? `${lastPlan.dayName}, расписание с ${fmtDate(lastPlan.validFrom)} · ${Math.round(performance.now() - t)} мс` :
     "Автобусом не найдено (дальше 1,3 км от остановок или нет рейсов в ближайшие часы).", !n);
+  if (window.Saved) Saved.remember(from, to);
   fitAll();
 }
 
-const fmt = s => { s = Math.round(s / 60) * 60; s = ((s % 86400) + 86400) % 86400; return `${String(Math.floor(s / 3600)).padStart(2, "0")}:${String(Math.floor(s / 60) % 60).padStart(2, "0")}`; };
-const mins = s => Math.max(1, Math.round(s / 60));
-const fmtDate = iso => iso.split("-").reverse().join(".");
-const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-function lineColor(line) {
-  let h = 0;
-  for (const c of line) h = (h * 31 + c.charCodeAt(0)) >>> 0;
-  return COLORS[h % COLORS.length];
+function stopName(s, plan) {
+  plan = plan || lastPlan;
+  return s === "orig" ? plan.from.name : s === "dest" ? plan.to.name : net.name[s];
 }
-function stopName(s) { return s === "orig" ? place.from.name : s === "dest" ? place.to.name : net.name[s]; }
 
 function render() {
   const box = $("results");
   box.innerHTML = "";
+  if (!lastPlan) return;
   const { journeys, walk } = lastPlan;
   journeys.forEach((j, idx) => {
     const div = document.createElement("div");
     div.className = "opt" + (idx === selected ? " sel" : "");
     const rides = j.legs.filter(l => l.type === "ride");
     const walkMin = j.legs.filter(l => l.type === "walk").reduce((a, l) => a + l.sec, 0);
-    const chips = rides.map(l => {
-      const P = net.pats[l.p];
-      return `<span class="chip" style="background:${lineColor(P.line)}">${esc(P.line)}</span>`;
-    }).join(" › ");
+    const chips = rides.map(l => lineChip(net.pats[l.p].line)).join(" › ");
     const tr = rides.length - 1;
     div.innerHTML = `<div class="top"><span class="times">${fmt(j.depart)} → ${fmt(j.arrive)}</span>
       <span class="dur">${mins(j.arrive - j.depart)} мин</span></div>
       <div class="chips">${chips} <span>· ${tr ? tr + (tr === 1 ? " пересадка" : " пересадки") : "без пересадок"} · пешком ${mins(walkMin)} мин</span></div>
-      <div class="legs">${j.legs.map(legHtml).join("")}</div>`;
-    div.onclick = () => { selected = idx; render(); fitAll(); };
+      <div class="legs">${j.legs.map(l => legHtml(l)).join("")}
+        <button type="button" class="go-btn">▶ Еду — следить за поездкой</button></div>`;
+    div.onclick = () => { if (selected !== idx) { selected = idx; render(); fitAll(); } };
+    div.querySelector(".go-btn").onclick = ev => { ev.stopPropagation(); Follow.start(j, lastPlan); };
     box.append(div);
   });
   if (walk.sec <= 45 * 60) {
@@ -186,18 +261,19 @@ function render() {
   drawJourney(journeys[selected]);
 }
 
-function legHtml(l) {
+const lineChip = line => `<span class="chip" style="background:${lineColor(line)}">${esc(line)}</span>`;
+
+function legHtml(l, plan) {
   if (l.type === "walk") {
-    const to = l.to === "dest" ? "до места назначения" : "до остановки " + esc(stopName(l.to));
+    const to = l.to === "dest" ? "до места назначения" : "до остановки " + esc(stopName(l.to, plan));
     return `<div class="leg"><span class="t">${fmt(l.start)}</span><span class="d">🚶 ${mins(l.sec)} мин ${to}
-      <small>(${Math.round(l.m * 1.3 / 10) * 10} м)</small></span></div>`;
+      <small>(${fmtDist(l.m * 1.3)})</small></span></div>`;
   }
   const P = net.pats[l.p];
   const exact = l.from === 0;
   const head = P.head.split(" - ").at(-1);
   return `<div class="leg"><span class="t ${exact ? "" : "approx"}">${exact ? "" : "~"}${fmt(l.dep)}</span>
-    <span class="d"><span class="chip" style="background:${lineColor(P.line)}">${esc(P.line)}</span>
-    <b>${esc(net.name[P.stops[l.from]])}</b> → ${esc(head)}<br>
+    <span class="d">${lineChip(P.line)} <b>${esc(net.name[P.stops[l.from]])}</b> → ${esc(head)}<br>
     <small>${exact ? "отправление с конечной по расписанию" : `с конечной в ${fmt(l.start)} по расписанию`},
     ${l.to - l.from} ост.</small></span></div>
     <div class="leg"><span class="t approx">~${fmt(l.arr)}</span><span class="d">выход: <b>${esc(net.name[P.stops[l.to]])}</b></span></div>`;
@@ -221,26 +297,30 @@ function shapeSlice(P, a, b) {
   return [[net.lat[P.stops[a]], net.lon[P.stops[a]]], ...pts, [net.lat[P.stops[b]], net.lon[P.stops[b]]]];
 }
 
-function pt(s) { return s === "orig" ? [place.from.lat, place.from.lon] : s === "dest" ? [place.to.lat, place.to.lon] : [net.lat[s], net.lon[s]]; }
+function pt(s, plan) {
+  plan = plan || lastPlan;
+  return s === "orig" ? [plan.from.lat, plan.from.lon] : s === "dest" ? [plan.to.lat, plan.to.lon] : [net.lat[s], net.lon[s]];
+}
 
-function drawJourney(j) {
+function drawJourney(j, plan, passed) {
   routeLayer.clearLayers();
   if (!j) return;
-  for (const l of j.legs) {
+  j.legs.forEach((l, li) => {
     if (l.type === "walk") {
-      L.polyline([pt(l.from), pt(l.to)], { color: "#555", weight: 4, dashArray: "4 8" }).addTo(routeLayer);
-      continue;
+      L.polyline([pt(l.from, plan), pt(l.to, plan)], { color: "#555", weight: 4, dashArray: "4 8" }).addTo(routeLayer);
+      return;
     }
     const P = net.pats[l.p], c = lineColor(P.line);
     L.polyline(shapeSlice(P, l.from, l.to), { color: c, weight: 6, opacity: .85 }).addTo(routeLayer)
       .bindTooltip(`Линия ${P.line}: ${P.head}`);
     for (let i = l.from; i <= l.to; i++) {
       const s = P.stops[i], end = i === l.from || i === l.to;
-      L.circleMarker([net.lat[s], net.lon[s]], { radius: end ? 6 : 3, color: end ? "#222" : c, weight: 2,
-        fillColor: "#fff", fillOpacity: 1 }).addTo(routeLayer)
+      const done = passed && passed(li, i);
+      L.circleMarker([net.lat[s], net.lon[s]], { radius: end ? 7 : 4, color: done ? "#999" : end ? "#222" : c, weight: 2,
+        fillColor: done ? "#ccc" : "#fff", fillOpacity: 1 }).addTo(routeLayer)
         .bindTooltip(`${net.name[s]} · ${i === l.from ? "" : "~"}${fmt(l.start + P.offs[i])}`);
     }
-  }
+  });
 }
 
 function fitAll() {
@@ -250,8 +330,6 @@ function fitAll() {
   pinLayer.eachLayer(l => b.extend(l.getLatLng()));
   if (b.isValid()) map.fitBounds(b, { padding: [30, 30], maxZoom: 16 });
 }
-
-function msg(text, err) { $("msg").textContent = text; $("msg").className = err ? "err" : ""; }
 
 // ---------------------------------------------------------------- start
 async function load() {
@@ -269,6 +347,7 @@ async function load() {
     ${st.error ? `<br><b style="color:#b42318">Последнее обновление не удалось: ${esc(st.error)}</b>` : ""}
     <br>Адреса и карта: © OpenStreetMap.`;
   msg("");
-  locate(false);
+  if (!place.from) useGps();
+  if (window.Follow) Follow.restore();
 }
 load().catch(e => msg("Не удалось загрузить расписание: " + e, true));

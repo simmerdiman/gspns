@@ -2,50 +2,71 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#2f6fdd">
 <meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Автобусы НС">
 <title>GSP Novi Sad — маршрут</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <div id="panel">
-  <h1>Автобусы Нови-Сада</h1>
-  <form id="form" autocomplete="off">
-    <div class="field">
-      <label for="from">Откуда</label>
-      <div class="row">
-        <input id="from" placeholder="Адрес или место" value="">
-        <button type="button" id="gps" title="Моё местоположение">◎</button>
+  <div id="plan-view">
+    <h1>Автобусы Нови-Сада</h1>
+    <form id="form" autocomplete="off">
+      <div class="field">
+        <label for="from">Откуда</label>
+        <div class="row">
+          <input id="from" placeholder="Адрес или место">
+          <button type="button" id="gps" title="Моё местоположение">◎</button>
+        </div>
+        <ul class="sugg" id="from-sugg"></ul>
       </div>
-      <ul class="sugg" id="from-sugg"></ul>
-    </div>
-    <div class="field">
-      <label for="to">Куда</label>
-      <div class="row">
-        <input id="to" placeholder="Например: Bulevar oslobođenja 100" autofocus>
-        <button type="button" id="swap" title="Поменять местами">⇅</button>
+      <div class="field">
+        <label for="to">Куда</label>
+        <div class="row">
+          <input id="to" placeholder="Например: Bulevar oslobođenja 100">
+          <button type="button" id="star" title="В избранное">☆</button>
+          <button type="button" id="swap" title="Поменять местами">⇅</button>
+        </div>
+        <ul class="sugg" id="to-sugg"></ul>
       </div>
-      <ul class="sugg" id="to-sugg"></ul>
+      <div class="field when">
+        <select id="when-mode">
+          <option value="now">Сейчас</option>
+          <option value="dep">Отправление в</option>
+        </select>
+        <input type="datetime-local" id="when" hidden>
+        <button type="submit" id="go">Найти</button>
+      </div>
+    </form>
+    <div id="favs"></div>
+    <div id="msg"></div>
+    <div id="results"></div>
+    <div id="history"></div>
+    <div id="foot"></div>
+  </div>
+  <div id="follow-view" hidden>
+    <div id="follow-card"></div>
+    <div class="follow-btns">
+      <button type="button" id="f-prev">◀ Шаг</button>
+      <button type="button" id="f-next">Шаг ▶</button>
+      <button type="button" id="f-stop">Завершить</button>
     </div>
-    <div class="field when">
-      <select id="when-mode">
-        <option value="now">Сейчас</option>
-        <option value="dep">Отправление в</option>
-      </select>
-      <input type="datetime-local" id="when" hidden>
-      <button type="submit" id="go">Найти</button>
-    </div>
-  </form>
-  <div id="msg"></div>
-  <div id="results"></div>
-  <div id="foot"></div>
+    <div id="follow-legs"></div>
+  </div>
 </div>
-<div id="map"></div>
+<div id="map-wrap">
+  <div id="map"></div>
+  <button type="button" id="me" title="Где я">⌖</button>
+</div>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="raptor.js"></script>
 <script src="geocode.js"></script>
 <script src="app.js"></script>
+<script src="saved.js"></script>
+<script src="follow.js"></script>
 </body>
 </html>
