@@ -11,36 +11,85 @@ const fmt = s => { s = Math.round(s / 60) * 60; s = ((s % 86400) + 86400) % 8640
 const mins = s => Math.max(1, Math.round(s / 60));
 const fmtDate = iso => iso.split("-").reverse().join(".");
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-const fmtDist = m => m < 1000 ? `${Math.round(m / 10) * 10} м` : `${(m / 1000).toFixed(1)} км`;
+const fmtDist = m => { const u = I18N.lang === "ru" ? ["м", "км"] : ["m", "km"]; return m < 1000 ? `${Math.round(m / 10) * 10} ${u[0]}` : `${(m / 1000).toFixed(1)} ${u[1]}`; };
+const placeName = p => (p && p.gps ? T("myLoc") : p ? p.name : "");
 function lineColor(line) {
   let h = 0;
   for (const c of line) h = (h * 31 + c.charCodeAt(0)) >>> 0;
   return COLORS[h % COLORS.length];
 }
-function msg(text, err) { $("msg").textContent = text; $("msg").className = err ? "err" : ""; }
+let msgKey = null;
+function msg(text, err) { msgKey = null; $("msg").textContent = text; $("msg").className = err ? "err" : ""; }
 
 // ---------------------------------------------------------------- map
 const map = L.map("map", { zoomControl: true }).setView([45.2551, 19.8452], 13);
-L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-  maxZoom: 19, attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
-}).addTo(map);
+map.attributionControl.setPrefix(false);
 const routeLayer = L.layerGroup().addTo(map);
 const pinLayer = L.layerGroup().addTo(map);
 const pinIcon = ch => L.divIcon({ className: "pin", html: ch, iconSize: [26, 26], iconAnchor: [13, 24] });
 
+// Base map: OpenFreeMap vector tiles (free, no key, no usage limits) drawn by MapLibre; labels in the
+// interface language. Raster OSM tiles only if WebGL is not available.
+const Base = (() => {
+  let layer = null, key = "";
+  const ATTR = '<a href="https://openfreemap.org" target="_blank">OpenFreeMap</a> © <a href="https://www.openmaptiles.org/" target="_blank">OpenMapTiles</a> © <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a>';
+  const styles = {};
+  const label = () => I18N.lang === "ru"
+    ? ["coalesce", ["get", "name:ru"], ["get", "name:latin"], ["get", "name"]]
+    : I18N.lang === "en" ? ["coalesce", ["get", "name_en"], ["get", "name:latin"], ["get", "name"]]
+      : ["coalesce", ["get", "name:latin"], ["get", "name"]];
+  async function style(dark) {
+    const url = `https://tiles.openfreemap.org/styles/${dark ? "dark" : "liberty"}`;
+    if (!styles[url]) styles[url] = fetch(url).then(r => r.json());
+    const s = structuredClone(await styles[url]);
+    for (const l of s.layers) {
+      const tf = l.layout && l.layout["text-field"];
+      if (tf && JSON.stringify(tf).includes("name")) l.layout["text-field"] = label();
+      if (l.id === "building-3d") l.layout = { ...(l.layout || {}), visibility: "none" };
+    }
+    return s;
+  }
+  let libs = null;          // MapLibre (1 MB) is loaded only when the map is really shown
+  const script = src => new Promise((res, rej) => { const e = document.createElement("script"); e.src = src; e.onload = res; e.onerror = rej; document.head.append(e); });
+  const loadLibs = () => libs || (libs = script("vendor/maplibre-gl.js").then(() => script("vendor/leaflet-maplibre-gl.js")).catch(() => {}));
+  async function set() {
+    await loadLibs();
+    const dark = document.documentElement.dataset.theme === "dark";
+    const k = `${dark}|${I18N.lang}`;
+    if (k === key) return;
+    key = k;
+    let webgl = false;
+    try { webgl = !!document.createElement("canvas").getContext("webgl2") || !!document.createElement("canvas").getContext("webgl"); } catch { /* none */ }
+    if (!window.maplibregl || !L.maplibreGL || !webgl) {
+      if (!layer) layer = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap" }).addTo(map);
+      return;
+    }
+    try {
+      const s = await style(dark);
+      if (k !== key) return;
+      if (layer && layer.getMaplibreMap) layer.getMaplibreMap().setStyle(s);
+      else { if (layer) map.removeLayer(layer); layer = L.maplibreGL({ style: s, attribution: ATTR }).addTo(map); }
+    } catch (e) {
+      key = "";
+      if (!layer) layer = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap" }).addTo(map);
+    }
+  }
+  return { set };
+})();
+
 function drawPins() {
   pinLayer.clearLayers();
-  if (place.from && !place.from.gps) L.marker([place.from.lat, place.from.lon], { icon: pinIcon("🟢") }).addTo(pinLayer).bindTooltip("Откуда: " + place.from.name);
-  if (place.to) L.marker([place.to.lat, place.to.lon], { icon: pinIcon("📍") }).addTo(pinLayer).bindTooltip("Куда: " + place.to.name);
+  if (place.from && !place.from.gps) L.marker([place.from.lat, place.from.lon], { icon: pinIcon("🟢") }).addTo(pinLayer).bindTooltip(`${T("from")}: ${place.from.name}`);
+  if (place.to) L.marker([place.to.lat, place.to.lon], { icon: pinIcon("📍") }).addTo(pinLayer).bindTooltip(`${T("to")}: ${place.to.name}`);
 }
 
 map.on("click", e => {
   if (window.Follow && Follow.active()) return;
   const { lat, lng } = e.latlng;
   const div = document.createElement("div");
-  const b1 = Object.assign(document.createElement("button"), { textContent: "Отсюда" });
-  const b2 = Object.assign(document.createElement("button"), { textContent: "Сюда" });
-  b2.style.marginLeft = "6px";
+  div.className = "map-pick";
+  const b1 = Object.assign(document.createElement("button"), { textContent: T("fromHere") });
+  const b2 = Object.assign(document.createElement("button"), { textContent: T("toHere") });
   div.append(b1, b2);
   const pop = L.popup().setLatLng(e.latlng).setContent(div).openOn(map);
   const pick = which => {
@@ -71,7 +120,7 @@ function startWatch() {
     if (err.code === 1) {           // permission denied: no point in watching
       navigator.geolocation.clearWatch(me.watchId);
       me.watchId = null;
-      msg("Геопозиция запрещена в настройках браузера. Введите адрес «Откуда».", true);
+      msg(T("geoDenied"), true);
     }
   }, { enableHighAccuracy: true, maximumAge: 0, timeout: 30000 });
 }
@@ -107,7 +156,7 @@ function waitFix(ms) {
 
 function useGps() {
   startWatch();
-  setPlace("from", { name: "Моё местоположение", gps: true, lat: me.pos ? me.pos.lat : 0, lon: me.pos ? me.pos.lon : 0 });
+  setPlace("from", { name: T("myLoc"), gps: true, lat: me.pos ? me.pos.lat : 0, lon: me.pos ? me.pos.lon : 0 });
 }
 
 $("gps").onclick = () => { useGps(); if (place.to) search(); };
@@ -118,64 +167,95 @@ $("me").onclick = () => {
   else waitFix(10000).then(p => p && map.setView([p.lat, p.lon], 16));
 };
 
-// ---------------------------------------------------------------- address fields
+// ---------------------------------------------------------------- address fields + suggestions
 function setPlace(which, p) {
   place[which] = p;
-  $(which).value = p ? p.name : "";
+  $(which).value = placeName(p);
   hideSugg(which);
   drawPins();
   if (which === "to" && window.Saved) Saved.updateStar();
 }
 function hideSugg(which) { $(which + "-sugg").style.display = "none"; }
 
+const describe = r => r.stop ? `🚏 ${T("busStop")}` : [r.near ? T("nearNum", { n: r.near }) : "", r.full].filter(Boolean).join(" · ");
+
 async function geocode(which) {
   const q = $(which).value.trim();
   if (!q) return null;
-  if (place[which] && place[which].name === q) return place[which];
-  msg("Ищу адрес…");
+  if (place[which] && placeName(place[which]) === q) return place[which];
+  msg(T("searching"));
   let res;
   try {
     res = await Geo.geocode(q);
-  } catch (e) { msg("Поиск адреса недоступен: " + e.message, true); return null; }
-  if (!res.length) { msg(`Адрес «${q}» не найден в Нови-Саде. Попробуйте иначе или кликните по карте.`, true); return null; }
-  const exactNS = res.filter(r => r.ns && r.num);
+  } catch (e) { msg(T("geoFail", { e: e.message }), true); return null; }
+  if (!res.length) { msg(T("notFound", { q }), true); return null; }
+  const exactNS = res.filter(r => r.ns && r.num && !r.near);
   if (res.length === 1 || exactNS.length === 1) {
     const r = res.length === 1 ? res[0] : exactNS[0];
     setPlace(which, r); msg(""); return r;
   }
-  showSugg(which, res);
-  msg("Выберите вариант из списка.");
+  showSugg(which, res.map(r => ({ ...r, sub: describe(r) })));
+  msg(T("pickOne"));
   return null;
 }
 
-function showSugg(which, list, title) {
+// Suggestion list: scrolls with a finger; an item is chosen only by a tap (no movement), never by a swipe.
+function showSugg(which, list) {
   const ul = $(which + "-sugg");
-  ul.innerHTML = title ? `<li class="title">${esc(title)}</li>` : "";
+  ul.innerHTML = "";
   for (const r of list) {
     const li = document.createElement("li");
-    li.innerHTML = `${r.icon ? r.icon + " " : ""}${esc(r.label || r.name)}<small>${esc(r.full || (r.label ? r.name : ""))}</small>`;
-    const pick = ev => {
-      ev.preventDefault();
+    if (r.title) { li.className = "title"; li.textContent = r.title; ul.append(li); continue; }
+    li.innerHTML = `${r.icon ? `<span class="ic">${r.icon}</span>` : ""}<span class="tx">${esc(r.label || placeName(r))}<small>${esc(r.sub ?? r.full ?? "")}</small></span>`;
+    li.addEventListener("click", () => {
       if (r.gps) useGps(); else setPlace(which, { name: r.name, lat: r.lat, lon: r.lon });
       msg("");
+      hideSugg(which);
+      $(which).blur();
       if (place.from && place.to) search();
-    };
-    li.onmousedown = pick;
-    li.ontouchstart = pick;
+    });
     ul.append(li);
   }
+  ul.scrollTop = 0;
   ul.style.display = list.length ? "block" : "none";
 }
 
+let typeTimer = null, typeSeq = 0;
+async function liveSuggest(which) {
+  const q = $(which).value.trim();
+  const seq = ++typeSeq;
+  if (q.length < 2) { if (!q && window.Saved) Saved.suggest(which); else hideSugg(which); return; }
+  try {
+    const res = await Geo.local(q, 12);
+    if (seq !== typeSeq || document.activeElement !== $(which)) return;
+    showSugg(which, res.map(r => ({ ...r, sub: describe(r) })));
+  } catch { /* places.json not loaded yet */ }
+}
+
 for (const which of ["from", "to"]) {
-  $(which).addEventListener("input", () => {
+  const inp = $(which), ul = $(which + "-sugg");
+  inp.addEventListener("input", () => {
     place[which] = null;
     if (which === "to" && window.Saved) Saved.updateStar();
-    if ($(which).value.trim()) hideSugg(which); else if (window.Saved) Saved.suggest(which);
+    clearTimeout(typeTimer);
+    typeTimer = setTimeout(() => liveSuggest(which), 80);
   });
-  $(which).addEventListener("focus", () => { if (!$(which).value.trim() && window.Saved) Saved.suggest(which); });
-  $(which).addEventListener("blur", () => setTimeout(() => hideSugg(which), 200));
+  inp.addEventListener("focus", () => { if (!inp.value.trim() && window.Saved) Saved.suggest(which); else if (!place[which]) liveSuggest(which); });
+  // keep the list while the finger/mouse is on it (scrolling it blurs nothing on desktop, but may on phones)
+  ul.addEventListener("mousedown", e => e.preventDefault());
+  inp.addEventListener("keydown", e => {
+    if (e.key === "Escape") hideSugg(which);
+    if (e.key === "Enter" && ul.style.display === "block" && ul.querySelector("li:not(.title)")) {
+      e.preventDefault(); ul.querySelector("li:not(.title)").click();
+    }
+  });
 }
+// a tap anywhere outside a field and its list closes the list
+document.addEventListener("pointerdown", e => {
+  for (const which of ["from", "to"]) {
+    if (!e.target.closest(`#${which}, #${which}-sugg`)) hideSugg(which);
+  }
+});
 
 $("swap").onclick = () => {
   const a = place.from, b = place.to, va = $("from").value, vb = $("to").value;
@@ -192,42 +272,62 @@ $("when-mode").onchange = () => {
     const d = new Date(Date.now() - new Date().getTimezoneOffset() * 60000);
     $("when").value = d.toISOString().slice(0, 16);
   }
+  if (place.from && place.to) search();
 };
+$("when").onchange = () => { if (place.from && place.to) search(); };
 
-$("form").onsubmit = ev => { ev.preventDefault(); search(); };
+$("form").onsubmit = ev => { ev.preventDefault(); hideSugg("from"); hideSugg("to"); document.activeElement.blur(); search(); };
 
 // ---------------------------------------------------------------- search
-async function search() {
-  if (!net) { msg("Расписание ещё загружается…"); return; }
-  if (!place.from && !$("from").value.trim()) useGps();
-  let from = place.from || await geocode("from");
+// silent = automatic refresh: same places, new "now", keep the selected option and the map view.
+async function search(silent = false) {
+  if (!net) { if (!silent) msg(T("loadingTT")); return; }
+  if (!silent && !place.from && !$("from").value.trim()) useGps();
+  let from = place.from || (silent ? null : await geocode("from"));
   if (!from) return;
   if (from.gps) {
-    msg("Определяю местоположение…");
-    const fix = await waitFix(12000);
-    if (!fix) { msg("Нет геопозиции. Введите адрес «Откуда».", true); return; }
+    if (!silent) msg(T("locating"));
+    const fix = await waitFix(silent ? 1 : 12000);
+    if (!fix) { if (!silent) msg(T("noFix"), true); return; }
     from.lat = fix.lat; from.lon = fix.lon;
   }
-  const to = place.to || await geocode("to");
-  if (!to) { if (!$("to").value.trim()) msg("Укажите, куда ехать.", true); return; }
+  const to = place.to || (silent ? null : await geocode("to"));
+  if (!to) { if (!silent && !$("to").value.trim()) msg(T("needTo"), true); return; }
   const when = $("when-mode").value === "dep" && $("when").value ? new Date($("when").value) : new Date();
-  msg("Строю маршрут…");
-  await new Promise(r => setTimeout(r, 10));
-  const t = performance.now();
+  if (!silent) { msg(T("routing")); await new Promise(r => setTimeout(r, 10)); }
+  const prevKey = lastPlan && lastPlan.journeys[selected] ? journeyKey(lastPlan.journeys[selected]) : null;
   lastPlan = net.plan({ lat: from.lat, lon: from.lon }, { lat: to.lat, lon: to.lon }, when);
   lastPlan.from = { ...from }; lastPlan.to = { ...to };
   selected = 0;
+  if (silent && prevKey) { const i = lastPlan.journeys.findIndex(j => journeyKey(j) === prevKey); if (i >= 0) selected = i; }
   render();
-  const n = lastPlan.journeys.length;
-  msg(n ? `${lastPlan.dayName}, расписание с ${fmtDate(lastPlan.validFrom)} · ${Math.round(performance.now() - t)} мс` :
-    "Автобусом не найдено (дальше 1,3 км от остановок или нет рейсов в ближайшие часы).", !n);
-  if (window.Saved) Saved.remember(from, to);
-  fitAll();
+  planMsg();
+  if (!silent) {
+    if (window.Saved) Saved.remember(from, to);
+    fitAll();
+  }
 }
+const journeyKey = j => j.legs.filter(l => l.type === "ride").map(l => `${l.p}@${l.start}`).join(",");
+
+function planMsg() {
+  if (!lastPlan) return;
+  const n = lastPlan.journeys.length;
+  const time = new Date().toLocaleTimeString(I18N.locale, { hour: "2-digit", minute: "2-digit" });
+  msg(n ? T("planInfo", { day: T("day" + lastPlan.dayType), from: fmtDate(lastPlan.validFrom), time }) : T("noRoute"), !n);
+}
+
+// "Now" results follow the clock: refresh every 30 s and whenever the app comes back to the screen
+setInterval(() => {
+  if (document.hidden || !lastPlan || $("when-mode").value !== "now" || (window.Follow && Follow.active())) return;
+  search(true);
+}, 30000);
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden && lastPlan && $("when-mode").value === "now" && !(window.Follow && Follow.active())) search(true);
+});
 
 function stopName(s, plan) {
   plan = plan || lastPlan;
-  return s === "orig" ? plan.from.name : s === "dest" ? plan.to.name : net.name[s];
+  return s === "orig" ? placeName(plan.from) : s === "dest" ? placeName(plan.to) : net.name[s];
 }
 
 function render() {
@@ -235,6 +335,7 @@ function render() {
   box.innerHTML = "";
   if (!lastPlan) return;
   const { journeys, walk } = lastPlan;
+  const now = Date.now() / 1000 - (+lastPlan.date) / 1000;
   journeys.forEach((j, idx) => {
     const div = document.createElement("div");
     div.className = "opt" + (idx === selected ? " sel" : "");
@@ -242,11 +343,13 @@ function render() {
     const walkMin = j.legs.filter(l => l.type === "walk").reduce((a, l) => a + l.sec, 0);
     const chips = rides.map(l => lineChip(net.pats[l.p].line)).join(" › ");
     const tr = rides.length - 1;
+    const leave = j.depart - now;
     div.innerHTML = `<div class="top"><span class="times">${fmt(j.depart)} → ${fmt(j.arrive)}</span>
-      <span class="dur">${mins(j.arrive - j.depart)} мин</span></div>
-      <div class="chips">${chips} <span>· ${tr ? tr + (tr === 1 ? " пересадка" : " пересадки") : "без пересадок"} · пешком ${mins(walkMin)} мин</span></div>
+      <span class="dur">${mins(j.arrive - j.depart)} ${T("min")}</span></div>
+      <div class="chips">${chips} <span>· ${tr ? `${tr} ${I18N.plural(tr, "transfers")}` : T("direct")} · ${T("walkMin", { m: mins(walkMin) })}</span>
+      ${leave > 0 && leave < 3600 && $("when-mode").value === "now" ? `<span class="leave">${T("inMin", { m: mins(leave) })}</span>` : ""}</div>
       <div class="legs">${j.legs.map(l => legHtml(l)).join("")}
-        <button type="button" class="go-btn">▶ Еду — следить за поездкой</button></div>`;
+        <button type="button" class="go-btn">${T("go")}</button></div>`;
     div.onclick = () => { if (selected !== idx) { selected = idx; render(); fitAll(); } };
     div.querySelector(".go-btn").onclick = ev => { ev.stopPropagation(); Follow.start(j, lastPlan); };
     box.append(div);
@@ -254,8 +357,8 @@ function render() {
   if (walk.sec <= 45 * 60) {
     const div = document.createElement("div");
     div.className = "opt";
-    div.innerHTML = `<div class="top"><span class="times">Пешком</span><span class="dur">${mins(walk.sec)} мин</span></div>
-      <div class="chips">≈ ${(walk.m / 1000).toFixed(1)} км по прямой с поправкой на улицы</div>`;
+    div.innerHTML = `<div class="top"><span class="times">${T("onFoot")}</span><span class="dur">${mins(walk.sec)} ${T("min")}</span></div>
+      <div class="chips">${T("walkNote", { km: (walk.m / 1000).toFixed(1) })}</div>`;
     box.append(div);
   }
   drawJourney(journeys[selected]);
@@ -265,8 +368,8 @@ const lineChip = line => `<span class="chip" style="background:${lineColor(line)
 
 function legHtml(l, plan) {
   if (l.type === "walk") {
-    const to = l.to === "dest" ? "до места назначения" : "до остановки " + esc(stopName(l.to, plan));
-    return `<div class="leg"><span class="t">${fmt(l.start)}</span><span class="d">🚶 ${mins(l.sec)} мин ${to}
+    const to = l.to === "dest" ? T("toDestLeg") : T("toStopLeg", { s: esc(stopName(l.to, plan)) });
+    return `<div class="leg"><span class="t">${fmt(l.start)}</span><span class="d">🚶 ${mins(l.sec)} ${T("min")} ${to}
       <small>(${fmtDist(l.m * 1.3)})</small></span></div>`;
   }
   const P = net.pats[l.p];
@@ -274,9 +377,8 @@ function legHtml(l, plan) {
   const head = P.head.split(" - ").at(-1);
   return `<div class="leg"><span class="t ${exact ? "" : "approx"}">${exact ? "" : "~"}${fmt(l.dep)}</span>
     <span class="d">${lineChip(P.line)} <b>${esc(net.name[P.stops[l.from]])}</b> → ${esc(head)}<br>
-    <small>${exact ? "отправление с конечной по расписанию" : `с конечной в ${fmt(l.start)} по расписанию`},
-    ${l.to - l.from} ост.</small></span></div>
-    <div class="leg"><span class="t approx">~${fmt(l.arr)}</span><span class="d">выход: <b>${esc(net.name[P.stops[l.to]])}</b></span></div>`;
+    <small>${exact ? T("fromTerm") : T("termAt", { t: fmt(l.start) })}, ${T("stopsN", { n: l.to - l.from })}</small></span></div>
+    <div class="leg"><span class="t approx">~${fmt(l.arr)}</span><span class="d">${T("exitAt")}: <b>${esc(net.name[P.stops[l.to]])}</b></span></div>`;
 }
 
 // polyline of a pattern between two stop indexes
@@ -307,12 +409,12 @@ function drawJourney(j, plan, passed) {
   if (!j) return;
   j.legs.forEach((l, li) => {
     if (l.type === "walk") {
-      L.polyline([pt(l.from, plan), pt(l.to, plan)], { color: "#555", weight: 4, dashArray: "4 8" }).addTo(routeLayer);
+      L.polyline([pt(l.from, plan), pt(l.to, plan)], { color: "#64748b", weight: 4, dashArray: "4 8" }).addTo(routeLayer);
       return;
     }
     const P = net.pats[l.p], c = lineColor(P.line);
-    L.polyline(shapeSlice(P, l.from, l.to), { color: c, weight: 6, opacity: .85 }).addTo(routeLayer)
-      .bindTooltip(`Линия ${P.line}: ${P.head}`);
+    L.polyline(shapeSlice(P, l.from, l.to), { color: c, weight: 6, opacity: .9 }).addTo(routeLayer)
+      .bindTooltip(T("lineTip", { l: P.line, h: P.head }));
     for (let i = l.from; i <= l.to; i++) {
       const s = P.stops[i], end = i === l.from || i === l.to;
       const done = passed && passed(li, i);
@@ -331,25 +433,43 @@ function fitAll() {
   if (b.isValid()) map.fitBounds(b, { padding: [30, 30], maxZoom: 16 });
 }
 
+// ---------------------------------------------------------------- footer + language / theme changes
+let netData = null;
+function renderFoot() {
+  if (!netData) return;
+  const built = new Date(netData.built * 1000).toLocaleString(I18N.locale, { dateStyle: "short", timeStyle: "short" });
+  $("foot").innerHTML = `<b>${T("unofficial")}</b><br>
+    ${T("footData", { link: '<a href="http://www.gspns.co.rs/red-voznje/gradski" target="_blank" rel="noopener">gspns.co.rs</a>', from: netData.calendars.map(c => fmtDate(c.from)).join(", "), built })}
+    ${T("footApprox", { a: `<span class="approx">${T("approxWord")}</span>` })}
+    ${status && status.error ? `<br><b class="err">${esc(T("updFail", { e: status.error }))}</b>` : ""}
+    <br>${T("footOsm")}`;
+}
+I18N.onChange(() => {
+  if (place.from && place.from.gps) $("from").value = T("myLoc");
+  renderFoot();
+  if (lastPlan) { render(); planMsg(); }
+  drawPins();
+  Base.set();
+});
+if (window.Theme) Theme.onChange(() => Base.set());
+
 // ---------------------------------------------------------------- start
 async function load() {
-  msg("Загружаю расписание…");
+  Base.set();
+  msg(T("loading"));
   const [data, st] = await Promise.all([
     fetch("network.json", { cache: "no-cache" }).then(r => r.json()),
     location.port === "8766" ? fetch("/api/status").then(r => r.json()).catch(() => ({})) : {},   // local server only
   ]);
   net = new Planner.Network(data);
+  netData = data;
   status = st;
-  const built = new Date(data.built * 1000);
-  $("foot").innerHTML = `Данные: официальный сайт <a href="http://www.gspns.co.rs/red-voznje/gradski" target="_blank">gspns.co.rs</a>
-    (расписание с ${data.calendars.map(c => fmtDate(c.from)).join(", ")}), обновлено ${built.toLocaleString("ru-RU", { dateStyle: "short", timeStyle: "short" })}.
-    GSP публикует время только с конечных; <span class="approx">~время</span> на других остановках рассчитано по расстоянию.
-    ${st.error ? `<br><b style="color:#b42318">Последнее обновление не удалось: ${esc(st.error)}</b>` : ""}
-    <br>Адреса и карта: © OpenStreetMap.`;
+  renderFoot();
   msg("");
+  Geo.load().catch(() => {});            // address book in the background
   if (!place.from) useGps();
   if (window.Follow) Follow.restore();
 }
-load().catch(e => msg("Не удалось загрузить расписание: " + e, true));
+if (!window.INSTALL_GATE) load().catch(e => msg(T("loadFail", { e }), true));
 if ("serviceWorker" in navigator && location.protocol !== "file:" && location.port !== "8766")
   navigator.serviceWorker.register("sw.js").catch(() => {});   // offline + home-screen app

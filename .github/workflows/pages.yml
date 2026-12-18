@@ -1,5 +1,5 @@
 # Every morning: re-read the official GSP Novi Sad timetable and stops (www.gspns.co.rs)
-# and publish the planner (web/) on GitHub Pages.
+# and the OpenStreetMap address book, then publish the planner (web/) on GitHub Pages.
 name: Timetable + Pages
 
 on:
@@ -28,6 +28,10 @@ jobs:
           python-version: "3.12"
       - name: Build network.json from gspns.co.rs
         run: python build_data.py
+      - name: Build places.json (address search) from OpenStreetMap
+        if: github.event_name != 'push'
+        continue-on-error: true          # on failure the committed places.json is published
+        run: python build_places.py
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

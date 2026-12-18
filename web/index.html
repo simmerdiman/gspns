@@ -7,48 +7,54 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Автобусы НС">
+<meta name="description" content="Novi Sad bus routes from the official GSP timetable · Rute autobusa po zvaničnom redu vožnje GSP Novi Sad">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" href="icon-192.png">
-<title>GSP Novi Sad — маршрут</title>
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<title>Автобусы Нови-Сада</title>
+<link rel="stylesheet" href="vendor/leaflet.css">
+<link rel="stylesheet" href="vendor/maplibre-gl.css">
 <link rel="stylesheet" href="style.css">
+<script src="i18n.js"></script>
 <script src="theme.js"></script>
+<script src="install.js"></script>
 </head>
 <body>
+<div id="install" hidden></div>
 <div id="panel">
   <div id="plan-view">
     <div class="app-head">
       <img src="icon-192.png" alt="">
-      <h1>Автобусы Нови-Сада</h1>
-      <button type="button" id="theme">◐ Авто</button>
+      <h1 data-i18n="title">Автобусы Нови-Сада</h1>
+      <button type="button" id="lang" class="pill" data-i18n-title="langTip">RU</button>
+      <button type="button" id="theme" class="pill">◐</button>
     </div>
     <form id="form" autocomplete="off">
       <div class="field">
-        <label for="from">Откуда</label>
+        <label for="from" data-i18n="from">Откуда</label>
         <div class="row">
-          <input id="from" placeholder="Адрес или место — можно по-русски">
-          <button type="button" id="gps" title="Моё местоположение">◎</button>
+          <input id="from" data-i18n-ph="fromPh" enterkeyhint="next">
+          <button type="button" id="gps" data-i18n-title="myLoc">◎</button>
         </div>
         <ul class="sugg" id="from-sugg"></ul>
       </div>
       <div class="field">
-        <label for="to">Куда</label>
+        <label for="to" data-i18n="to">Куда</label>
         <div class="row">
-          <input id="to" placeholder="Например: Кисачка 50 или вокзал">
-          <button type="button" id="star" title="В избранное">☆</button>
-          <button type="button" id="swap" title="Поменять местами">⇅</button>
+          <input id="to" data-i18n-ph="toPh" enterkeyhint="search">
+          <button type="button" id="star" data-i18n-title="starAdd">☆</button>
+          <button type="button" id="swap" data-i18n-title="swap">⇅</button>
         </div>
         <ul class="sugg" id="to-sugg"></ul>
       </div>
       <div class="field when">
         <select id="when-mode">
-          <option value="now">Сейчас</option>
-          <option value="dep">Отправление в</option>
+          <option value="now" data-i18n="now">Сейчас</option>
+          <option value="dep" data-i18n="depAt">Отправление в</option>
         </select>
-        <input type="datetime-local" id="when" hidden>
-        <button type="submit" id="go">Найти</button>
+        <button type="submit" id="go" data-i18n="find">Найти</button>
       </div>
+      <input type="datetime-local" id="when" hidden>
     </form>
     <div id="favs"></div>
     <div id="msg"></div>
@@ -59,18 +65,18 @@
   <div id="follow-view" hidden>
     <div id="follow-card"></div>
     <div class="follow-btns">
-      <button type="button" id="f-prev">◀ Шаг</button>
-      <button type="button" id="f-next">Шаг ▶</button>
-      <button type="button" id="f-stop">Завершить</button>
+      <button type="button" id="f-prev" data-i18n="prev">◀ Шаг</button>
+      <button type="button" id="f-next" data-i18n="next">Шаг ▶</button>
+      <button type="button" id="f-stop" data-i18n="finish">Завершить</button>
     </div>
     <div id="follow-legs"></div>
   </div>
 </div>
 <div id="map-wrap">
   <div id="map"></div>
-  <button type="button" id="me" title="Где я">⌖</button>
+  <button type="button" id="me" data-i18n-title="whereAmI">⌖</button>
 </div>
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="vendor/leaflet.js"></script>
 <script src="raptor.js"></script>
 <script src="geocode.js"></script>
 <script src="app.js"></script>

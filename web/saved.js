@@ -6,14 +6,14 @@ window.Saved = (() => {
   const load = k => { try { return JSON.parse(localStorage.getItem(k)) || []; } catch { return []; } };
   const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private mode */ } };
   const same = (a, b) => a && b && !a.gps && !b.gps && Planner.dist(a.lat, a.lon, b.lat, b.lon) < 30;
-  const slim = p => p.gps ? { gps: true, name: "Моё местоположение" } : { name: p.name, lat: +p.lat.toFixed(6), lon: +p.lon.toFixed(6) };
+  const slim = p => p.gps ? { gps: true, name: "" } : { name: p.name, lat: +p.lat.toFixed(6), lon: +p.lon.toFixed(6) };
   let editing = false;
 
   function favs() { return load(K_FAV); }
 
   function addFav(p) {
     if (!p || p.gps) return;
-    const label = prompt("Название (например: Дом, Работа):", p.name);
+    const label = prompt(T("favPrompt"), p.name);
     if (label === null) return;
     const list = favs().filter(f => !same(f, p));
     list.push({ ...slim(p), label: label.trim() || p.name });
@@ -31,20 +31,20 @@ window.Saved = (() => {
   function updateStar() {
     const on = place.to && favs().some(f => same(f, place.to));
     $("star").textContent = on ? "★" : "☆";
-    $("star").title = on ? "Уже в избранном" : "Добавить «Куда» в избранное";
+    $("star").title = on ? T("starOn") : T("starAdd");
   }
 
   $("star").onclick = () => {
-    if (!place.to) { msg("Сначала выберите адрес «Куда».", true); return; }
+    if (!place.to) { msg(T("pickToFirst"), true); return; }
     const i = favs().findIndex(f => same(f, place.to));
-    if (i >= 0) { if (confirm(`Убрать «${favs()[i].label}» из избранного?`)) removeFav(i); }
+    if (i >= 0) { if (confirm(T("favRemove", { l: favs()[i].label }))) removeFav(i); }
     else addFav(place.to);
   };
 
   function renderFavs() {
     const list = favs(), box = $("favs");
     if (!list.length) {
-      box.innerHTML = `<div class="hint">☆ — сохранить адрес «Куда» в избранное</div>`;
+      box.innerHTML = `<div class="hint">${T("favHint")}</div>`;
       return;
     }
     box.innerHTML = "";
@@ -64,8 +64,8 @@ window.Saved = (() => {
     const ed = document.createElement("button");
     ed.type = "button";
     ed.className = "fav edit";
-    ed.textContent = editing ? "Готово" : "✎";
-    ed.title = "Удалить из избранного";
+    ed.textContent = editing ? T("done") : "✎";
+    ed.title = T("favEdit");
     ed.onclick = () => { editing = !editing; renderFavs(); };
     box.append(ed);
   }
@@ -85,12 +85,12 @@ window.Saved = (() => {
   function renderHistory() {
     const trips = load(K_TRIPS), box = $("history");
     if (!trips.length) { box.innerHTML = ""; return; }
-    box.innerHTML = `<div class="hist-title">История <button type="button" class="link" id="hist-clear">очистить</button></div>`;
+    box.innerHTML = `<div class="hist-title">${T("history")} <button type="button" class="link" id="hist-clear">${T("clear")}</button></div>`;
     for (const t of trips) {
       const d = document.createElement("div");
       d.className = "hist";
-      const when = new Date(t.t).toLocaleString("ru-RU", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
-      d.innerHTML = `<span>${esc(t.from.name)} → <b>${esc(t.to.name)}</b></span><small>${when}</small>`;
+      const when = new Date(t.t).toLocaleString(I18N.locale, { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+      d.innerHTML = `<span>${esc(placeName(t.from))} → <b>${esc(placeName(t.to))}</b></span><small>${when}</small>`;
       d.onclick = () => {
         if (t.from.gps) useGps(); else setPlace("from", { ...t.from });
         setPlace("to", { ...t.to });
@@ -100,21 +100,26 @@ window.Saved = (() => {
     }
     $("hist-clear").onclick = ev => {
       ev.stopPropagation();
-      if (confirm("Очистить историю поездок и недавние адреса?")) { save(K_TRIPS, []); save(K_PLACES, []); renderHistory(); }
+      if (confirm(T("clearConfirm"))) { save(K_TRIPS, []); save(K_PLACES, []); renderHistory(); }
     };
   }
 
   // dropdown under an empty field: my location, favourites, recent places
   function suggest(which) {
     const items = [];
-    if (which === "from") items.push({ gps: true, name: "Моё местоположение", icon: "◎" });
-    for (const f of favs()) items.push({ ...f, icon: "★" });
-    for (const p of load(K_PLACES)) if (!items.some(i => same(i, p))) items.push({ ...p, icon: "🕘" });
-    showSugg(which, items.slice(0, 12));
+    if (which === "from") items.push({ gps: true, icon: "◎", sub: "" });
+    const f = favs();
+    if (f.length) items.push({ title: T("favs") });
+    for (const x of f) items.push({ ...x, icon: "★", sub: x.label !== x.name ? x.name : "" });
+    const rec = load(K_PLACES).filter(p => !f.some(x => same(x, p))).slice(0, 10);
+    if (rec.length) items.push({ title: T("recent") });
+    for (const p of rec) items.push({ ...p, icon: "🕘", sub: "" });
+    showSugg(which, items);
   }
 
   renderFavs();
   renderHistory();
   updateStar();
+  I18N.onChange(() => { renderFavs(); renderHistory(); updateStar(); });
   return { remember, suggest, updateStar };
 })();

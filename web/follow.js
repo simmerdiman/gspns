@@ -1,4 +1,4 @@
-// "Еду" mode: follows the chosen journey with live GPS - where I am on the route, next stop,
+// Follow mode ("Go"): follows the chosen journey with live GPS - where I am on the route, next stop,
 // stops left to the exit, a beep before the exit, automatic switch walk -> bus -> walk.
 "use strict";
 
@@ -208,9 +208,8 @@ window.Follow = (() => {
   function renderCard(fix) {
     const l = cur(), now = nowSec();
     const card = $("follow-card");
-    const gps = fix ? `GPS ±${Math.round(fix.acc)} м · ${Math.max(0, Math.round((Date.now() - fix.t) / 1000))} с назад`
-      : "нет свежего GPS — показываю по расписанию";
-    const step = `Шаг ${st.leg + 1} из ${legs().length}`;
+    const gps = fix ? T("gpsInfo", { a: Math.round(fix.acc), s: Math.max(0, Math.round((Date.now() - fix.t) / 1000)) }) : T("noGps");
+    const step = T("stepOf", { i: st.leg + 1, n: legs().length });
     let html = "", list = "";
 
     if (l.type === "walk") {
@@ -220,17 +219,17 @@ window.Follow = (() => {
       const next = legs()[st.leg + 1];
       if (l.to === "dest") {
         const there = d !== null && d < 40;
-        html = there ? `<div class="big ok">Вы на месте 🎉</div><div>${esc(target)}</div>`
-          : `<div class="big">🚶 До места назначения ${d !== null ? fmtDist(d * 1.2) : ""}</div><div>${esc(target)}</div>
-             <div class="sub">≈ ${mins((d !== null ? d * 1.3 : l.m * 1.3) / 1.25)} мин пешком</div>`;
+        html = there ? `<div class="big ok">${T("arrived")}</div><div>${esc(target)}</div>`
+          : `<div class="big">${T("toDest", { d: d !== null ? fmtDist(d * 1.2) : "" })}</div><div>${esc(target)}</div>
+             <div class="sub">${T("walkApprox", { m: mins((d !== null ? d * 1.3 : l.m * 1.3) / 1.25) })}</div>`;
       } else {
         const P = next && next.type === "ride" ? net.pats[next.p] : null;
         const wait = P ? next.dep - now : null;
         const at = d !== null && d < 35;
-        html = `<div class="big">${at ? "🚏 Вы на остановке" : "🚶 Идите к остановке"}</div>
+        html = `<div class="big">${at ? T("atStop") : T("goToStop")}</div>
           <div><b>${esc(target)}</b>${d !== null && !at ? ` · ${fmtDist(d * 1.2)}` : ""}</div>`;
-        if (P) html += `<div class="sub">${lineChip(P.line)} → ${esc(P.head.split(" - ").at(-1))} в ${next.from === 0 ? "" : "~"}${fmt(next.dep)}
-          ${wait > 60 ? `(через ${mins(wait)} мин)` : wait > -120 ? "(подходит)" : "(по расписанию уже ушёл — ждите следующий)"}</div>`;
+        if (P) html += `<div class="sub">${lineChip(P.line)} → ${esc(P.head.split(" - ").at(-1))} ${T("atTime", { t: (next.from === 0 ? "" : "~") + fmt(next.dep) })}
+          ${wait > 60 ? T("inMin", { m: mins(wait) }) : wait > -120 ? T("arriving") : T("missed")}</div>`;
       }
     } else {
       const P = net.pats[l.p];
@@ -239,9 +238,9 @@ window.Follow = (() => {
       const boarded = st.prog >= l.from + 0.15;
       if (!boarded) {
         const wait = l.dep - now;
-        html = `<div class="big">${lineChip(P.line)} Ждите автобус</div>
-          <div>→ ${esc(head)} · ${l.from === 0 ? "" : "~"}${fmt(l.dep)} ${wait > 60 ? `(через ${mins(wait)} мин)` : ""}</div>
-          <div class="sub">Остановка: ${esc(net.name[P.stops[l.from]])} · выход: <b>${esc(exitName)}</b> (${l.to - l.from} ост.)</div>`;
+        html = `<div class="big">${lineChip(P.line)} ${T("waitBus")}</div>
+          <div>→ ${esc(head)} · ${l.from === 0 ? "" : "~"}${fmt(l.dep)} ${wait > 60 ? T("inMin", { m: mins(wait) }) : ""}</div>
+          <div class="sub">${T("stopCap")}: ${esc(net.name[P.stops[l.from]])} · ${T("exitAt")}: <b>${esc(exitName)}</b> (${T("stopsN", { n: l.to - l.from })})</div>`;
       } else {
         const passed = Math.floor(st.prog + 0.05);
         const left = Math.max(0, l.to - passed);
@@ -249,22 +248,17 @@ window.Follow = (() => {
         const remain = offsAt(P, l.to) - offsAt(P, Math.max(st.prog, l.from));
         const exitNext = left === 1;
         if (exitNext && !st.alerted[st.leg]) { st.alerted[st.leg] = true; beep(4); }
-        html = `<div class="big ${exitNext ? "alert" : ""}">${exitNext ? "🔔 Выходите на следующей!" : left === 0 ? "🔔 Ваша остановка — выходите" : `${lineChip(P.line)} Осталось ${left} ${plural(left, "остановка", "остановки", "остановок")}`}</div>
-          <div>Следующая: <b>${esc(net.name[P.stops[nextIdx]])}</b></div>
-          <div class="sub">Выход: <b>${esc(exitName)}</b> · ≈ ${mins(remain)} мин (~${fmt(l.arr)} по расписанию)</div>`;
+        html = `<div class="big ${exitNext ? "alert" : ""}">${exitNext ? T("exitNext") : left === 0 ? T("yourStop") : `${lineChip(P.line)} ${T("leftN", { n: left, w: I18N.plural(left, "stops") })}`}</div>
+          <div>${T("nextCap")}: <b>${esc(net.name[P.stops[nextIdx]])}</b></div>
+          <div class="sub">${T("exitCap")}: <b>${esc(exitName)}</b> · ≈ ${mins(remain)} ${T("min")} (~${fmt(l.arr)} ${T("byTT")})</div>`;
       }
       list = `<div class="stops">${stopsAhead(l).map(s => `<div class="st ${s.passed ? "passed" : ""} ${s.i === l.to ? "exit" : ""} ${s.i === l.from ? "board" : ""}">
           <span class="t">${s.i === l.from && l.from === 0 ? "" : "~"}${fmt(s.t)}</span><span>${esc(s.name)}</span></div>`).join("")}</div>`;
     }
-    card.innerHTML = `<div class="step">${step} · приезд ~${fmt(st.j.arrive)}</div>${html}<div class="gps ${fix ? "" : "warn"}">${gps}</div>`;
+    card.innerHTML = `<div class="step">${step} · ${T("arriveAt", { t: fmt(st.j.arrive) })}</div>${html}<div class="gps ${fix ? "" : "warn"}">${gps}</div>`;
     $("follow-legs").innerHTML = list || `<div class="legs-all">${legs().map((x, i) => `<div class="${i === st.leg ? "cur" : i < st.leg ? "done" : ""}">${legHtml(x, st.plan)}</div>`).join("")}</div>`;
     $("f-prev").disabled = st.leg === 0;
     $("f-next").disabled = st.leg === legs().length - 1;
-  }
-
-  function plural(n, one, few, many) {
-    const m10 = n % 10, m100 = n % 100;
-    return m10 === 1 && m100 !== 11 ? one : m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14) ? few : many;
   }
 
   function redraw() {
@@ -279,6 +273,7 @@ window.Follow = (() => {
   $("f-prev").onclick = () => setLeg(st.leg - 1);
   $("f-next").onclick = () => setLeg(st.leg + 1);
   $("f-stop").onclick = () => stop();
+  I18N.onChange(() => { if (st) update(); });
 
   return { start, stop, restore, onPos, active, recenter };
 })();

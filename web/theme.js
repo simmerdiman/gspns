@@ -2,7 +2,10 @@
 // Loaded in <head> so the page never flashes the wrong colours. Choice kept in localStorage gspns.theme.
 (function () {
   const KEY = "gspns.theme", LAT = 45.2551, LON = 19.8452;
-  const MODES = { auto: "◐ Авто", light: "☀ Светлая", dark: "☾ Тёмная" }, ORDER = ["auto", "light", "dark"];
+  const MODES = { auto: "themeAuto", light: "themeLight", dark: "themeDark" }, ORDER = ["auto", "light", "dark"];
+  const tr = (k, v) => (window.I18N ? I18N.t(k, v) : k);
+  const hooks = [];
+  let lastDark = null;
   const rad = Math.PI / 180;
 
   // Sunrise / sunset (ms) for the day containing `date` (sunrise equation, ~1 min accuracy).
@@ -27,13 +30,15 @@
   function apply() {
     const m = mode(), dark = m === "dark" || (m === "auto" && isNight());
     document.documentElement.dataset.theme = dark ? "dark" : "light";
+    if (lastDark !== null && lastDark !== dark) hooks.forEach(f => f());
+    lastDark = dark;
     const meta = document.querySelector('meta[name="theme-color"]');
     if (meta) meta.content = dark ? "#0d0f1c" : "#f3f4fa";
     const b = document.getElementById("theme");
     if (b) {
-      b.textContent = MODES[m];
-      const s = sun(new Date()), hm = t => new Date(t).toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
-      b.title = m === "auto" ? `Тёмная после заката (${hm(s.set)}), светлая с восхода (${hm(s.rise)})` : "Тема оформления";
+      b.textContent = tr(MODES[m]);
+      const s = sun(new Date()), hm = t => new Date(t).toLocaleTimeString(window.I18N ? I18N.locale : "ru-RU", { hour: "2-digit", minute: "2-digit" });
+      b.title = m === "auto" ? tr("themeAutoTip", { set: hm(s.set), rise: hm(s.rise) }) : tr("themeTip");
     }
   }
   function cycle() {
@@ -46,7 +51,8 @@
   document.addEventListener("DOMContentLoaded", () => {
     const b = document.getElementById("theme");
     if (b) b.addEventListener("click", cycle);
+    if (window.I18N) I18N.onChange(apply);
     apply();
   });
-  window.Theme = { apply, cycle, mode, isNight, sun };
+  window.Theme = { apply, cycle, mode, isNight, sun, onChange: f => hooks.push(f) };
 })();

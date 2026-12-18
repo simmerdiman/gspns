@@ -1,0 +1,186 @@
+// Interface language: Русский / Srpski (latinica) / English. Loaded in <head>.
+// Choice kept in localStorage gspns.lang; first guess from the phone's language.
+// Static HTML: data-i18n (text), data-i18n-ph (placeholder), data-i18n-title (title).
+"use strict";
+
+window.I18N = (() => {
+  const KEY = "gspns.lang", LANGS = ["ru", "sr", "en"];
+  const NAMES = { ru: "Русский", sr: "Srpski", en: "English" };
+  const LOCALE = { ru: "ru-RU", sr: "sr-Latn-RS", en: "en-GB" };
+  const D = {
+    title: ["Автобусы Нови-Сада", "Autobusi Novog Sada", "Novi Sad Buses"],
+    short: ["Автобусы НС", "Autobusi NS", "NS Buses"],
+    from: ["Откуда", "Odakle", "From"],
+    to: ["Куда", "Kuda", "To"],
+    fromPh: ["Адрес, место или остановка", "Adresa, mesto ili stajalište", "Address, place or stop"],
+    toPh: ["Например: Кисачка 50 или вокзал", "Npr. Kisačka 50 ili Železnička stanica", "e.g. Kisačka 50 or railway station"],
+    myLoc: ["Моё местоположение", "Moja lokacija", "My location"],
+    starAdd: ["Добавить «Куда» в избранное", "Dodaj „Kuda“ u omiljene", "Add destination to favourites"],
+    starOn: ["Уже в избранном", "Već u omiljenim", "Already in favourites"],
+    swap: ["Поменять местами", "Zameni", "Swap"],
+    now: ["Сейчас", "Sada", "Now"],
+    depAt: ["Отправление в", "Polazak u", "Depart at"],
+    find: ["Найти", "Traži", "Search"],
+    prev: ["◀ Шаг", "◀ Korak", "◀ Step"],
+    next: ["Шаг ▶", "Korak ▶", "Step ▶"],
+    finish: ["Завершить", "Završi", "Finish"],
+    whereAmI: ["Где я", "Gde sam", "Where am I"],
+    themeAuto: ["◐ Авто", "◐ Auto", "◐ Auto"],
+    themeLight: ["☀ Светлая", "☀ Svetla", "☀ Light"],
+    themeDark: ["☾ Тёмная", "☾ Tamna", "☾ Dark"],
+    themeAutoTip: ["Тёмная после заката ({set}), светлая с восхода ({rise})", "Tamna posle zalaska ({set}), svetla od izlaska ({rise})", "Dark after sunset ({set}), light from sunrise ({rise})"],
+    themeTip: ["Тема оформления", "Tema", "Theme"],
+    langTip: ["Язык", "Jezik", "Language"],
+    fromHere: ["Отсюда", "Odavde", "From here"],
+    toHere: ["Сюда", "Ovde", "To here"],
+    geoDenied: ["Геопозиция запрещена в настройках. Введите адрес «Откуда».", "Lokacija je zabranjena u podešavanjima. Unesite adresu „Odakle“.", "Location access is blocked. Enter the From address."],
+    searching: ["Ищу адрес…", "Tražim adresu…", "Looking up the address…"],
+    geoFail: ["Поиск адреса недоступен: {e}", "Pretraga adrese nije dostupna: {e}", "Address search unavailable: {e}"],
+    notFound: ["«{q}» не найдено. Попробуйте иначе или нажмите на карту.", "„{q}“ nije pronađeno. Pokušajte drugačije ili dodirnite mapu.", "“{q}” not found. Try another spelling or tap the map."],
+    pickOne: ["Выберите вариант из списка.", "Izaberite iz liste.", "Pick one from the list."],
+    nearNum: ["ближайший дом к № {n}", "najbliži broj {n}", "nearest to no. {n}"],
+    busStop: ["остановка", "stajalište", "bus stop"],
+    favs: ["Избранное", "Omiljeno", "Favourites"],
+    recent: ["Недавние", "Nedavno", "Recent"],
+    loadingTT: ["Расписание ещё загружается…", "Red vožnje se još učitava…", "The timetable is still loading…"],
+    locating: ["Определяю местоположение…", "Određujem lokaciju…", "Getting your location…"],
+    noFix: ["Нет геопозиции. Введите адрес «Откуда».", "Nema lokacije. Unesite adresu „Odakle“.", "No location. Enter the From address."],
+    needTo: ["Укажите, куда ехать.", "Unesite kuda idete.", "Enter where you are going."],
+    routing: ["Строю маршрут…", "Tražim vezu…", "Finding a route…"],
+    planInfo: ["{day}, расписание с {from} · обновлено {time}", "{day}, red vožnje od {from} · osveženo {time}", "{day}, timetable from {from} · updated {time}"],
+    noRoute: ["Автобусом не найдено (дальше 1,3 км от остановок или нет рейсов в ближайшие часы).", "Nema veze autobusom (dalje od 1,3 km od stajališta ili nema polazaka narednih sati).", "No bus connection (over 1.3 km from a stop, or no departures in the next hours)."],
+    min: ["мин", "min", "min"],
+    direct: ["без пересадок", "bez presedanja", "direct"],
+    walkMin: ["пешком {m} мин", "pešice {m} min", "walk {m} min"],
+    go: ["▶ Еду — следить за поездкой", "▶ Krećem — prati vožnju", "▶ Go — follow my trip"],
+    onFoot: ["Пешком", "Pešice", "On foot"],
+    walkNote: ["≈ {km} км по прямой с поправкой на улицы", "≈ {km} km vazdušnom linijom, uz korekciju za ulice", "≈ {km} km straight line, adjusted for streets"],
+    toDestLeg: ["до места назначения", "do odredišta", "to the destination"],
+    toStopLeg: ["до остановки {s}", "do stajališta {s}", "to stop {s}"],
+    fromTerm: ["отправление с конечной по расписанию", "polazak sa okretnice po redu vožnje", "leaves the terminus (timetable)"],
+    termAt: ["с конечной в {t} по расписанию", "sa okretnice u {t} po redu vožnje", "leaves the terminus at {t} (timetable)"],
+    stopsN: ["{n} ост.", "{n} stan.", "{n} stops"],
+    exitAt: ["выход", "izlaz", "get off"],
+    lineTip: ["Линия {l}: {h}", "Linija {l}: {h}", "Line {l}: {h}"],
+    loading: ["Загружаю расписание…", "Učitavam red vožnje…", "Loading the timetable…"],
+    loadFail: ["Не удалось загрузить расписание: {e}", "Red vožnje nije učitan: {e}", "Could not load the timetable: {e}"],
+    footData: ["Расписание: официальный сайт {link} (действует с {from}), обновлено {built}.", "Red vožnje: zvanični sajt {link} (važi od {from}), osveženo {built}.", "Timetable: official site {link} (valid from {from}), updated {built}."],
+    footApprox: ["GSP публикует время только с конечных; {a} на других остановках рассчитано по расстоянию.", "GSP objavljuje samo polaske sa okretnica; {a} na ostalim stajalištima je procena po udaljenosti.", "GSP publishes departures from the terminus only; {a} at other stops is estimated from distance."],
+    approxWord: ["~время", "~vreme", "~time"],
+    unofficial: ["Неофициальное приложение, не связано с ЈГСП «Нови-Сад».", "Nezvanična aplikacija, nije povezana sa JGSP „Novi Sad“.", "Unofficial app, not affiliated with JGSP Novi Sad."],
+    footOsm: ["Адреса и карта: © участники OpenStreetMap, OpenFreeMap.", "Adrese i mapa: © OpenStreetMap saradnici, OpenFreeMap.", "Addresses and map: © OpenStreetMap contributors, OpenFreeMap."],
+    updFail: ["Последнее обновление не удалось: {e}", "Poslednje osvežavanje nije uspelo: {e}", "The last update failed: {e}"],
+    dayR: ["рабочий день", "radni dan", "weekday"],
+    dayS: ["суббота", "subota", "Saturday"],
+    dayN: ["воскресенье", "nedelja", "Sunday"],
+    dayP: ["праздник", "praznik", "holiday"],
+    // follow mode
+    gpsInfo: ["GPS ±{a} м · {s} с назад", "GPS ±{a} m · pre {s} s", "GPS ±{a} m · {s} s ago"],
+    noGps: ["нет свежего GPS — показываю по расписанию", "nema svežeg GPS-a — prikazujem po redu vožnje", "no fresh GPS — showing by timetable"],
+    stepOf: ["Шаг {i} из {n}", "Korak {i} od {n}", "Step {i} of {n}"],
+    arriveAt: ["приезд ~{t}", "dolazak ~{t}", "arrive ~{t}"],
+    arrived: ["Вы на месте 🎉", "Stigli ste 🎉", "You have arrived 🎉"],
+    toDest: ["🚶 До места назначения {d}", "🚶 Do odredišta {d}", "🚶 To the destination {d}"],
+    walkApprox: ["≈ {m} мин пешком", "≈ {m} min pešice", "≈ {m} min walk"],
+    atStop: ["🚏 Вы на остановке", "🚏 Na stajalištu ste", "🚏 You are at the stop"],
+    goToStop: ["🚶 Идите к остановке", "🚶 Idite do stajališta", "🚶 Walk to the stop"],
+    atTime: ["в {t}", "u {t}", "at {t}"],
+    inMin: ["(через {m} мин)", "(za {m} min)", "(in {m} min)"],
+    arriving: ["(подходит)", "(stiže)", "(arriving)"],
+    missed: ["(по расписанию уже ушёл — ждите следующий)", "(po redu vožnje je već otišao — sačekajte sledeći)", "(already left per timetable — wait for the next one)"],
+    waitBus: ["Ждите автобус", "Sačekajte autobus", "Wait for the bus"],
+    stopCap: ["Остановка", "Stajalište", "Stop"],
+    exitCap: ["Выход", "Izlaz", "Get off at"],
+    exitNext: ["🔔 Выходите на следующей!", "🔔 Izlazite na sledećem!", "🔔 Get off at the next stop!"],
+    yourStop: ["🔔 Ваша остановка — выходите", "🔔 Vaše stajalište — izlazite", "🔔 Your stop — get off"],
+    leftN: ["Осталось {n} {w}", "Još {n} {w}", "{n} {w} to go"],
+    nextCap: ["Следующая", "Sledeće", "Next"],
+    byTT: ["по расписанию", "po redu vožnje", "timetable"],
+    // favourites / history
+    favPrompt: ["Название (например: Дом, Работа):", "Naziv (npr. Kuća, Posao):", "Name (e.g. Home, Work):"],
+    pickToFirst: ["Сначала выберите адрес «Куда».", "Prvo izaberite adresu „Kuda“.", "Choose a destination first."],
+    favRemove: ["Убрать «{l}» из избранного?", "Ukloniti „{l}“ iz omiljenih?", "Remove “{l}” from favourites?"],
+    favHint: ["☆ — сохранить адрес «Куда» в избранное", "☆ — sačuvaj adresu „Kuda“ u omiljene", "☆ — save the destination as a favourite"],
+    done: ["Готово", "Gotovo", "Done"],
+    favEdit: ["Удалить из избранного", "Ukloni iz omiljenih", "Remove favourites"],
+    history: ["История", "Istorija", "History"],
+    clear: ["очистить", "obriši", "clear"],
+    clearConfirm: ["Очистить историю поездок и недавние адреса?", "Obrisati istoriju vožnji i nedavne adrese?", "Clear trip history and recent places?"],
+    // install screen
+    instTitle: ["Установите приложение", "Instalirajte aplikaciju", "Install the app"],
+    instWhy: ["Маршруты по официальному расписанию автобусов Нови-Сада, слежение за поездкой и подсказка, где выходить. Бесплатно, без регистрации.", "Rute po zvaničnom redu vožnje autobusa u Novom Sadu, praćenje vožnje i upozorenje gde da izađete. Besplatno, bez registracije.", "Routes from the official Novi Sad bus timetable, trip tracking and a reminder where to get off. Free, no sign-up."],
+    instIos1: ["Нажмите кнопку «Поделиться» {icon} внизу Safari", "Dodirnite dugme „Podeli“ {icon} na dnu Safarija", "Tap the Share button {icon} at the bottom of Safari"],
+    instIos2: ["Прокрутите и выберите «На экран „Домой“» {icon}", "Skrolujte i izaberite „Dodaj na početni ekran“ {icon}", "Scroll down and choose “Add to Home Screen” {icon}"],
+    instIos3: ["Нажмите «Добавить» и откройте приложение с иконки", "Dodirnite „Dodaj“ i otvorite aplikaciju sa ikonice", "Tap “Add”, then open the app from its icon"],
+    instAndBtn: ["Установить", "Instaliraj", "Install"],
+    instAnd1: ["Откройте меню ⋮ в Chrome справа вверху", "Otvorite meni ⋮ u Chrome-u gore desno", "Open the ⋮ menu in Chrome, top right"],
+    instAnd2: ["Выберите «Установить приложение» или «Добавить на главный экран»", "Izaberite „Instaliraj aplikaciju“ ili „Dodaj na početni ekran“", "Choose “Install app” or “Add to Home screen”"],
+    instInApp: ["Вы открыли ссылку внутри другого приложения. Отсюда установить нельзя.", "Link je otvoren unutar druge aplikacije. Odavde ne može da se instalira.", "This link is open inside another app. It can’t be installed from here."],
+    instInAppIos: ["Нажмите ⋯ или {icon} и выберите «Открыть в Safari», затем следуйте шагам.", "Dodirnite ⋯ ili {icon} i izaberite „Otvori u Safariju“, pa pratite korake.", "Tap ⋯ or {icon} and choose “Open in Safari”, then follow the steps."],
+    instInAppAnd: ["Нажмите ⋮ и выберите «Открыть в Chrome» (или «Открыть в браузере»).", "Dodirnite ⋮ i izaberite „Otvori u Chrome-u“ (ili „Otvori u pregledaču“).", "Tap ⋮ and choose “Open in Chrome” (or “Open in browser”)."],
+    instCopy: ["Скопировать ссылку", "Kopiraj link", "Copy link"],
+    instCopied: ["Ссылка скопирована — вставьте её в Safari или Chrome", "Link je kopiran — nalepite ga u Safari ili Chrome", "Link copied — paste it into Safari or Chrome"],
+    instIosOther: ["На iPhone установить можно только из Safari. Откройте эту ссылку в Safari.", "Na iPhone-u se instalira samo iz Safarija. Otvorite ovaj link u Safariju.", "On iPhone the app can only be installed from Safari. Open this link in Safari."],
+    instAfter: ["После установки откройте приложение с иконки на экране «Домой».", "Posle instalacije otvorite aplikaciju sa ikonice na početnom ekranu.", "After installing, open the app from the icon on your home screen."],
+  };
+  const PLURAL = {
+    stops: [["остановка", "остановки", "остановок"], ["stajalište", "stajališta", "stajališta"], ["stop", "stops", "stops"]],
+    transfers: [["пересадка", "пересадки", "пересадок"], ["presedanje", "presedanja", "presedanja"], ["transfer", "transfers", "transfers"]],
+  };
+
+  function detect() {
+    const saved = localStorage.getItem(KEY);
+    if (LANGS.includes(saved)) return saved;
+    for (const l of navigator.languages || [navigator.language || "en"]) {
+      const c = l.toLowerCase().slice(0, 2);
+      if (["ru", "uk", "be", "kk"].includes(c)) return "ru";
+      if (["sr", "hr", "bs", "sh", "me", "mk", "sl"].includes(c)) return "sr";
+      if (c === "en") return "en";
+    }
+    return "en";
+  }
+  let lang = detect();
+  const ix = () => LANGS.indexOf(lang);
+
+  function t(key, vars) {
+    const row = D[key];
+    let s = row ? row[ix()] : key;
+    if (vars) s = s.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? vars[k] : m));
+    return s;
+  }
+  function plural(n, what) {
+    const f = PLURAL[what][ix()];
+    if (lang === "en") return n === 1 ? f[0] : f[1];
+    const m10 = n % 10, m100 = n % 100;
+    return m10 === 1 && m100 !== 11 ? f[0] : m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14) ? f[1] : f[2];
+  }
+  const hooks = [];
+  function apply(root = document) {
+    document.documentElement.lang = lang === "sr" ? "sr-Latn" : lang;
+    root.querySelectorAll("[data-i18n]").forEach(el => { el.textContent = t(el.dataset.i18n); });
+    root.querySelectorAll("[data-i18n-ph]").forEach(el => { el.placeholder = t(el.dataset.i18nPh); });
+    root.querySelectorAll("[data-i18n-title]").forEach(el => { el.title = t(el.dataset.i18nTitle); });
+    const meta = document.querySelector('meta[name="apple-mobile-web-app-title"]');
+    if (meta) meta.content = t("short");
+    document.title = t("title");
+    const b = document.getElementById("lang");
+    if (b) b.textContent = lang.toUpperCase();
+  }
+  function set(l, remember = true) {
+    if (!LANGS.includes(l)) return;
+    lang = l;
+    if (remember) localStorage.setItem(KEY, l);
+    apply();
+    hooks.forEach(f => { try { f(); } catch (e) { console.error(e); } });
+  }
+  document.addEventListener("DOMContentLoaded", () => {
+    apply();
+    const b = document.getElementById("lang");
+    if (b) b.addEventListener("click", () => set(LANGS[(ix() + 1) % LANGS.length]));
+  });
+  return {
+    t, plural, set, apply, onChange: f => hooks.push(f), chosen: () => !!localStorage.getItem(KEY),
+    get lang() { return lang; }, get locale() { return LOCALE[lang]; }, LANGS, NAMES,
+  };
+})();
+const T = (k, v) => I18N.t(k, v);
