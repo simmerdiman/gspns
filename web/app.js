@@ -31,21 +31,7 @@ const Credits = L.Control.extend({
     const box = L.DomUtil.create("div", "credits");
     box.innerHTML = '<button type="button" aria-label="Map data">i</button><span></span>';
     L.DomEvent.disableClickPropagation(box);
-    box.querySelector("button").onclick = () => {
-      box.classList.toggle("open");
-      // screen numbers for layout debugging on phones (shown under the credits)
-      const pr = document.createElement("div");
-      pr.style.cssText = "position:fixed;top:0;height:100vh;width:1px;padding-bottom:env(safe-area-inset-bottom);padding-top:env(safe-area-inset-top);visibility:hidden";
-      document.body.append(pr);
-      const cs = getComputedStyle(pr);
-      const info = `ih ${innerHeight} · vh ${pr.offsetHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom)} · sh ${screen.height} · ` +
-        `vv ${window.visualViewport ? Math.round(visualViewport.height) : "-"} · sat ${cs.paddingTop} · sab ${cs.paddingBottom} · ` +
-        `gap ${getComputedStyle(document.documentElement).getPropertyValue("--gap") || "-"} · sa ${navigator.standalone} · dock ${$("dock").getBoundingClientRect().bottom}`;
-      pr.remove();
-      let d = box.querySelector(".dbg");
-      if (!d) { d = document.createElement("small"); d.className = "dbg"; box.querySelector("span").after(d); }
-      d.textContent = info;
-    };
+    box.querySelector("button").onclick = () => box.classList.toggle("open");
     this._text = box.querySelector("span");
     return box;
   },

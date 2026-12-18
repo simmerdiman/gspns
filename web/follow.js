@@ -307,7 +307,15 @@ window.Follow = (() => {
   });
   const sheetH = () => document.documentElement.style.setProperty("--sheet-h", $("follow-sheet").offsetHeight + "px");
   $("follow-legs").addEventListener("transitionend", sheetH);       // the sheet animates: measure when it has settled
-  $("sheet-toggle").onclick = () => { $("follow-sheet").classList.toggle("open"); lastScroll = ""; if (st) renderCard(freshFix()); };
+  // the sheet: half open -> full -> closed -> half open
+  $("sheet-toggle").onclick = () => {
+    const c = $("follow-sheet").classList;
+    if (c.contains("full")) { c.remove("full", "open"); }
+    else if (c.contains("open")) c.add("full");
+    else c.add("open");
+    lastScroll = "";
+    if (st) renderCard(freshFix());
+  };
   I18N.onChange(() => { if (st) update(); });
 
   return { start, stop, restore, onPos, active, recenter };

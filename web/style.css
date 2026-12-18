@@ -431,3 +431,6 @@ body.following #map-wrap, body:not(.following) #map-wrap { bottom: calc(0px - va
   display: flex; align-items: center; justify-content: center; transition: transform .6s ease; }
 .me-dot svg { width: 16px; height: 16px; fill: #fff; stroke: none; opacity: 0; transition: opacity .3s; }
 .me-dot.dir svg { opacity: 1; }
+
+#follow-sheet.open.full #follow-legs { max-height: calc(100vh - 260px); }
+body.following #follow-sheet.full #sheet-label::after { content: " ▾▾"; }
