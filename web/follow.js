@@ -230,7 +230,7 @@ window.Follow = (() => {
         const wait = l.dep - now;
         html = `<div class="big">${lineChip(P.line)} ${T("waitBus")}</div>
           <div>→ ${esc(head)} · ${l.from === 0 ? "" : "~"}${fmt(l.dep)} ${wait > 60 ? T("inMin", { m: mins(wait) }) : ""}</div>
-          <div class="sub">${T("stopCap")}: ${esc(net.name[P.stops[l.from]])} · ${T("exitAt")}: <b>${esc(exitName)}</b> (${T("stopsN", { n: l.to - l.from })})</div>`;
+          <div class="sub">${T("exitCap")}: <b>${esc(exitName)}</b> · ${T("stopsN", { n: l.to - l.from })}</div>`;
       } else {
         const passed = Math.floor(st.prog + 0.05);
         const left = Math.max(0, l.to - passed);
@@ -240,12 +240,12 @@ window.Follow = (() => {
         if (exitNext && !st.alerted[st.leg]) { st.alerted[st.leg] = true; beep(4); }
         html = `<div class="big ${exitNext ? "alert" : ""}">${exitNext ? T("exitNext") : left === 0 ? T("yourStop") : `${lineChip(P.line)} ${T("leftN", { n: left, w: I18N.plural(left, "stops") })}`}</div>
           <div>${T("nextCap")}: <b>${esc(net.name[P.stops[nextIdx]])}</b></div>
-          <div class="sub">${T("exitCap")}: <b>${esc(exitName)}</b> · ≈ ${mins(remain)} ${T("min")} (~${fmt(l.arr)} ${T("byTT")})</div>`;
+          <div class="sub">${T("exitCap")}: <b>${esc(exitName)}</b> · ≈ ${mins(remain)} ${T("min")}</div>`;
       }
       list = stopsAhead(l).map(s => `<div data-stop="${s.i}" class="st ${s.passed ? "passed" : ""} ${s.i === l.to ? "exit" : ""} ${s.i === l.from ? "board" : ""}">
           <span class="t">${s.i === l.from && l.from === 0 ? "" : "~"}${fmt(s.t)}</span><span class="n">${esc(s.name)}</span></div>`).join("");
     }
-    card.innerHTML = `<button type="button" class="card-x" aria-label="${T("finish")}"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button><div class="step">${step} · ${T("arriveAt", { t: fmt(st.j.arrive) })}</div>${html}<div class="gps ${fix ? "" : "warn"}">${gps}</div>`;
+    card.innerHTML = `<button type="button" class="card-x" aria-label="${T("finish")}"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>${html}<div class="meta">${step} · ${T("arriveAt", { t: fmt(st.j.arrive) })}${fix && fix.acc < 60 ? "" : ` · <span class="warn">${fix ? gps : T("noGps")}</span>`}</div>`;
     const box = $("follow-legs");
     if (list) {
       // stops of the ride with a rail on the left and a marker that slides along it with the bus
