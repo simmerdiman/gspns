@@ -251,12 +251,29 @@ $("me").onclick = () => {
 function setPlace(which, p) {
   place[which] = p;
   $(which).value = placeName(p);
+  clrSync(which);
   hideSugg(which);
   drawPins();
   renderPick();
   if (which === "to" && window.Saved) Saved.updateStar();
 }
 function hideSugg(which) { $(which + "-sugg").style.display = "none"; }
+
+// (x) inside a field: shown when the field has text, clears it and opens the favourites / recent list
+const clrSync = which => $(which).parentNode.classList.toggle("filled", !!$(which).value);
+document.querySelectorAll(".clr").forEach(btn => {
+  btn.addEventListener("mousedown", e => e.preventDefault());
+  btn.addEventListener("click", () => {
+    const which = btn.dataset.for;
+    place[which] = null;
+    $(which).value = "";
+    clrSync(which);
+    drawPins();
+    if (which === "to" && window.Saved) Saved.updateStar();
+    $(which).focus();
+    if (window.Saved) Saved.suggest(which);
+  });
+});
 
 const describe = r => r.stop ? `🚏 ${T("busStop")}` : [r.near ? T("nearNum", { n: r.near }) : "", r.full].filter(Boolean).join(" · ");
 
@@ -316,6 +333,7 @@ for (const which of ["from", "to"]) {
   const inp = $(which), ul = $(which + "-sugg");
   inp.addEventListener("input", () => {
     place[which] = null;
+    clrSync(which);
     if (which === "to" && window.Saved) Saved.updateStar();
     clearTimeout(typeTimer);
     typeTimer = setTimeout(() => liveSuggest(which), 80);
@@ -340,7 +358,7 @@ document.addEventListener("pointerdown", e => {
 
 $("swap").onclick = () => {
   const a = place.from, b = place.to, va = $("from").value, vb = $("to").value;
-  place.from = b; place.to = a; $("from").value = vb; $("to").value = va;
+  place.from = b; place.to = a; $("from").value = vb; $("to").value = va; clrSync("from"); clrSync("to");
   drawPins();
   if (window.Saved) Saved.updateStar();
 };
