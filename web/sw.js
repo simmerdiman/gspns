@@ -2,9 +2,9 @@
 // App files, timetable and address book: network first (fresh when online), cached copy when offline.
 // Map libraries: cache first. OpenFreeMap: style JSON network first (it points to versioned tiles),
 // tiles / fonts / sprites cache first (their URLs change when the data changes).
-const APP = "gspns-app-v4", TILES = "gspns-tiles-v2", MAX_TILES = 3000;
-const SHELL = ["./", "index.html", "style.css", "i18n.js", "theme.js", "install.js", "raptor.js", "geocode.js", "app.js",
-  "saved.js", "follow.js", "network.json", "places.json", "manifest.webmanifest", "apple-touch-icon.png", "icon-192.png",
+const APP = "gspns-app-v5", TILES = "gspns-tiles-v2", MAX_TILES = 3000;
+const SHELL = ["./", "index.html", "style.css", "i18n.js", "theme.js", "install.js", "raptor.js", "geocode.js", "walk.js", "app.js",
+  "saved.js", "follow.js", "network.json", "places.json", "walk.bin", "manifest.webmanifest", "apple-touch-icon.png", "icon-192.png",
   "vendor/leaflet.js", "vendor/leaflet.css", "vendor/maplibre-gl.js", "vendor/maplibre-gl.css", "vendor/leaflet-maplibre-gl.js"];
 
 self.addEventListener("install", e => {

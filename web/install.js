@@ -4,6 +4,15 @@
 "use strict";
 
 (() => {
+  // the interface does not zoom (the map has its own pinch zoom); iOS ignores user-scalable=no, so stop its gestures
+  for (const ev of ["gesturestart", "gesturechange", "gestureend"]) document.addEventListener(ev, e => e.preventDefault(), { passive: false });
+  let lastTouch = 0;
+  document.addEventListener("touchend", e => {           // double tap outside the map must not zoom the page
+    const now = Date.now();
+    if (now - lastTouch < 320 && !e.target.closest("#map, input, textarea, select")) e.preventDefault();
+    lastTouch = now;
+  }, { passive: false });
+
   const ua = navigator.userAgent;
   const standalone = navigator.standalone === true || matchMedia("(display-mode: standalone)").matches ||
     matchMedia("(display-mode: fullscreen)").matches || matchMedia("(display-mode: minimal-ui)").matches;

@@ -221,7 +221,7 @@ window.Follow = (() => {
         const there = d !== null && d < 40;
         html = there ? `<div class="big ok">${T("arrived")}</div><div>${esc(target)}</div>`
           : `<div class="big">${T("toDest", { d: d !== null ? fmtDist(d * 1.2) : "" })}</div><div>${esc(target)}</div>
-             <div class="sub">${T("walkApprox", { m: mins((d !== null ? d * 1.3 : l.m * 1.3) / 1.25) })}</div>`;
+             <div class="sub">${T("walkApprox", { m: mins((d !== null ? d * 1.3 : (l.realM || l.m * 1.3)) / 1.25) })}</div>`;
       } else {
         const P = next && next.type === "ride" ? net.pats[next.p] : null;
         const wait = P ? next.dep - now : null;

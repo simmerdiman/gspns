@@ -32,6 +32,10 @@ jobs:
         if: github.event_name != 'push'
         continue-on-error: true          # on failure the committed places.json is published
         run: python build_places.py
+      - name: Build walk.bin (walking directions) from OpenStreetMap
+        if: github.event_name != 'push'
+        continue-on-error: true          # on failure the committed walk.bin is published
+        run: python build_walk.py
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

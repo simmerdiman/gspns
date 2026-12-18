@@ -295,17 +295,65 @@ async function search(silent = false) {
   if (!to) { if (!silent && !$("to").value.trim()) msg(T("needTo"), true); return; }
   const when = $("when-mode").value === "dep" && $("when").value ? new Date($("when").value) : new Date();
   if (!silent) { msg(T("routing")); await new Promise(r => setTimeout(r, 10)); }
-  const prevKey = lastPlan && lastPlan.journeys[selected] ? journeyKey(lastPlan.journeys[selected]) : null;
-  lastPlan = net.plan({ lat: from.lat, lon: from.lon }, { lat: to.lat, lon: to.lon }, when);
-  lastPlan.from = { ...from }; lastPlan.to = { ...to };
+  const prevKey = !lastPlan ? null : selected < 0 ? "walk" : lastPlan.journeys[selected] ? journeyKey(lastPlan.journeys[selected]) : null;
+  const plan = net.plan({ lat: from.lat, lon: from.lon }, { lat: to.lat, lon: to.lon }, when);
+  plan.from = { ...from }; plan.to = { ...to };
+  lastPlan = plan;
+  streetWalks(plan);
   selected = 0;
-  if (silent && prevKey) { const i = lastPlan.journeys.findIndex(j => journeyKey(j) === prevKey); if (i >= 0) selected = i; }
+  if (silent && prevKey) reselect(prevKey);
   render();
   planMsg();
   if (!silent) {
     if (window.Saved) Saved.remember(from, to);
     fitAll();
   }
+  if (!plan._walked && window.Walk) Walk.load().then(() => {      // first search: street network still loading
+    if (lastPlan !== plan) return;
+    const key = selected < 0 ? "walk" : plan.journeys[selected] ? journeyKey(plan.journeys[selected]) : null;
+    if (streetWalks(plan)) { reselect(key); render(); }
+  }).catch(() => {});
+}
+function reselect(key) {
+  if (key === "walk") { selected = -1; return; }
+  const i = lastPlan.journeys.findIndex(j => journeyKey(j) === key);
+  selected = i >= 0 ? i : 0;
+}
+
+// walking legs along real streets and footpaths (walk.js); times follow the real walking distance
+const WALK_SPEED = 1.25;      // m/s, same as the planner
+function streetWalks(plan) {
+  if (!window.Walk || !Walk.ready() || plan._walked) return false;
+  plan._walked = true;
+  for (const j of plan.journeys) {
+    for (const l of j.legs) {
+      if (l.type !== "walk") continue;
+      const r = Walk.route(pt(l.from, plan), pt(l.to, plan));
+      if (r && r.m < Math.max(2500, l.m * 4)) { l.path = r.path; l.realM = r.m; l.sec = Math.round(r.m / WALK_SPEED); }
+    }
+    retime(j);
+  }
+  plan.journeys.sort((a, b) => a.arrive - b.arrive || a.rides - b.rides);
+  const crow = Planner.dist(plan.from.lat, plan.from.lon, plan.to.lat, plan.to.lon);
+  if (crow < 6000) {
+    const r = Walk.route([plan.from.lat, plan.from.lon], [plan.to.lat, plan.to.lon]);
+    if (r) plan.walk = { sec: Math.round(r.m / WALK_SPEED), m: r.m, path: r.path, real: true };
+  }
+  return true;
+}
+// same rule as the planner: the first bus is fixed, walks before it end at its departure, walks after it follow
+function retime(j) {
+  const legs = j.legs, i0 = legs.findIndex(l => l.type === "ride");
+  if (i0 < 0) return;
+  let t = legs[i0].dep;
+  for (let i = i0 - 1; i >= 0; i--) { legs[i].end = t; t -= legs[i].sec; legs[i].start = t; }
+  j.depart = t;
+  t = legs[i0].dep;
+  for (const l of legs.slice(i0)) {
+    if (l.type === "ride") { t = l.arr; continue; }
+    l.start = t; t += l.sec; l.end = t;
+  }
+  j.arrive = t;
 }
 const journeyKey = j => j.legs.filter(l => l.type === "ride").map(l => `${l.p}@${l.start}`).join(",");
 
@@ -356,12 +404,14 @@ function render() {
   });
   if (walk.sec <= 45 * 60) {
     const div = document.createElement("div");
-    div.className = "opt";
-    div.innerHTML = `<div class="top"><span class="times">${T("onFoot")}</span><span class="dur">${mins(walk.sec)} ${T("min")}</span></div>
-      <div class="chips">${T("walkNote", { km: (walk.m / 1000).toFixed(1) })}</div>`;
+    div.className = "opt walk-opt" + (selected < 0 ? " sel" : "");
+    div.innerHTML = `<div class="top"><span class="times">🚶 ${T("onFoot")}</span><span class="dur">${mins(walk.sec)} ${T("min")}</span></div>
+      <div class="chips">${walk.real ? fmtDist(walk.m) : T("walkNote", { km: (walk.m / 1000).toFixed(1) })}</div>`;
+    div.onclick = () => { if (selected !== -1) { selected = -1; render(); fitAll(); } };
     box.append(div);
   }
-  drawJourney(journeys[selected]);
+  if (selected < 0 && walk.sec > 45 * 60) selected = 0;
+  drawJourney(selected < 0 ? { legs: [{ type: "walk", from: "orig", to: "dest", path: walk.path }] } : journeys[selected]);
 }
 
 const lineChip = line => `<span class="chip" style="background:${lineColor(line)}">${esc(line)}</span>`;
@@ -370,7 +420,7 @@ function legHtml(l, plan) {
   if (l.type === "walk") {
     const to = l.to === "dest" ? T("toDestLeg") : T("toStopLeg", { s: esc(stopName(l.to, plan)) });
     return `<div class="leg"><span class="t">${fmt(l.start)}</span><span class="d">🚶 ${mins(l.sec)} ${T("min")} ${to}
-      <small>(${fmtDist(l.m * 1.3)})</small></span></div>`;
+      <small>(${fmtDist(l.realM ?? l.m * 1.3)})</small></span></div>`;
   }
   const P = net.pats[l.p];
   const exact = l.from === 0;
@@ -409,7 +459,7 @@ function drawJourney(j, plan, passed) {
   if (!j) return;
   j.legs.forEach((l, li) => {
     if (l.type === "walk") {
-      L.polyline([pt(l.from, plan), pt(l.to, plan)], { color: "#64748b", weight: 4, dashArray: "4 8" }).addTo(routeLayer);
+      L.polyline(l.path || [pt(l.from, plan), pt(l.to, plan)], { color: "#6366f1", weight: 5, opacity: .9, dashArray: "1 9", lineCap: "round" }).addTo(routeLayer);
       return;
     }
     const P = net.pats[l.p], c = lineColor(P.line);
@@ -467,9 +517,14 @@ async function load() {
   renderFoot();
   msg("");
   Geo.load().catch(() => {});            // address book in the background
+  if (window.Walk) Walk.load().catch(() => {});   // street network for walking directions
   if (!place.from) useGps();
   if (window.Follow) Follow.restore();
 }
-if (!window.INSTALL_GATE) load().catch(e => msg(T("loadFail", { e }), true));
+// loading screen: at least the logo animation (~1.4 s), then fade out once the timetable is ready
+const splashMin = new Promise(r => setTimeout(r, 1400));
+function hideSplash() { const s = $("splash"); if (s) { s.classList.add("hide"); setTimeout(() => s.remove(), 600); } }
+if (!window.INSTALL_GATE) load().catch(e => msg(T("loadFail", { e }), true)).finally(() => splashMin.then(() => { hideSplash(); map.invalidateSize(); }));
+setTimeout(hideSplash, 12000);           // never keep it longer than that (slow network)
 if ("serviceWorker" in navigator && location.protocol !== "file:" && location.port !== "8766")
   navigator.serviceWorker.register("sw.js").catch(() => {});   // offline + home-screen app
