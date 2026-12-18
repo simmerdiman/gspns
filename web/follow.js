@@ -181,6 +181,11 @@ window.Follow = (() => {
         if (l.to !== "dest" && Planner.dist(fix.lat, fix.lon, la, lo) < 20 && next && next.type === "walk") { setLeg(st.leg + 1); return; }
       }
     }
+    // no GPS: steps follow the clock - a walk ends at its planned end, a ride a minute after the planned arrival
+    if (!fix && st.leg < legs().length - 1) {
+      const now = nowSec();
+      if ((l.type === "walk" && l.end && now > l.end + 30) || (l.type === "ride" && now > l.arr + 60)) { setLeg(st.leg + 1); return; }
+    }
     // no GPS on the bus: move along the route by the (estimated) timetable
     if (!fix && l.type === "ride") {
       const P = net.pats[l.p], t = nowSec() - l.start;
@@ -254,7 +259,7 @@ window.Follow = (() => {
       list = stopsAhead(l).map(s => `<div class="st ${s.passed ? "passed" : ""} ${s.i === l.to ? "exit" : ""} ${s.i === l.from ? "board" : ""}">
           <span class="t">${s.i === l.from && l.from === 0 ? "" : "~"}${fmt(s.t)}</span><span class="n">${esc(s.name)}</span></div>`).join("");
     }
-    card.innerHTML = `<div class="step">${step} · ${T("arriveAt", { t: fmt(st.j.arrive) })}</div>${html}<div class="gps ${fix ? "" : "warn"}">${gps}</div>`;
+    card.innerHTML = `<button type="button" class="card-x" aria-label="${T("finish")}"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button><div class="step">${step} · ${T("arriveAt", { t: fmt(st.j.arrive) })}</div>${html}<div class="gps ${fix ? "" : "warn"}">${gps}</div>`;
     const box = $("follow-legs");
     if (list) {
       // stops of the ride with a rail on the left and a marker that slides along it with the bus
@@ -267,7 +272,7 @@ window.Follow = (() => {
       if (rows.dataset.html !== list) { rows.innerHTML = list; rows.dataset.html = list; }
       requestAnimationFrame(() => placeMark(wrap, l));
     } else {
-      box.innerHTML = `<div class="legs-all">${legs().map((x, i) => `<div class="${i === st.leg ? "cur" : i < st.leg ? "done" : ""}">${legHtml(x, st.plan)}</div>`).join("")}</div>`;
+      box.innerHTML = `<div class="legs-all">${legs().map((x, i) => `<div data-leg="${i}" class="${i === st.leg ? "cur" : i < st.leg ? "done" : ""}">${legHtml(x, st.plan)}</div>`).join("")}</div>`;
     }
     // keep the next stop in view inside the bottom sheet
     const nextEl = $("follow-legs").querySelector(".st:not(.passed), .cur");
@@ -276,8 +281,6 @@ window.Follow = (() => {
       nextEl.scrollIntoView({ block: "center", behavior: "smooth" });
     }
     document.documentElement.style.setProperty("--sheet-h", $("follow-sheet").offsetHeight + "px");   // map buttons sit above the sheet
-    $("f-prev").disabled = st.leg === 0;
-    $("f-next").disabled = st.leg === legs().length - 1;
   }
 
   // marker position: between the centres of the two stop rows around the current (fractional) position
@@ -303,9 +306,12 @@ window.Follow = (() => {
     drawJourney(st.j, st.plan, (li, i) => li < st.leg || (li === st.leg && st.prog >= i + 0.05));
   }
 
-  $("f-prev").onclick = () => setLeg(st.leg - 1);
-  $("f-next").onclick = () => setLeg(st.leg + 1);
-  $("f-stop").onclick = () => stop();
+  // the card's (x) ends the trip; a step in the sheet's step list can be chosen by hand if GPS got it wrong
+  $("follow-card").addEventListener("click", e => { if (e.target.closest(".card-x")) stop(); });
+  $("follow-legs").addEventListener("click", e => {
+    const row = e.target.closest("[data-leg]");
+    if (row && st) setLeg(+row.dataset.leg);
+  });
   const sheetH = () => document.documentElement.style.setProperty("--sheet-h", $("follow-sheet").offsetHeight + "px");
   $("follow-legs").addEventListener("transitionend", sheetH);       // the sheet animates: measure when it has settled
   $("sheet-toggle").onclick = () => { $("follow-sheet").classList.toggle("open"); lastScroll = ""; if (st) renderCard(freshFix()); };

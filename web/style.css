@@ -413,3 +413,13 @@ body.following #map-wrap, body:not(.following) #map-wrap { bottom: calc(0px - va
   body.v-pick #me { display: flex; align-items: center; justify-content: center; position: absolute; right: 12px; z-index: 1000; bottom: 170px;
     width: 48px; height: 48px; padding: 0; border: 0; border-radius: 50%; background: var(--surface); color: var(--accent); box-shadow: var(--shadow); }
 }
+
+/* follow card: close (x) in the corner instead of the step buttons */
+#follow-card { position: relative; }
+#follow-card .step { padding-right: 34px; }
+.card-x { position: absolute; top: 10px; right: 10px; width: 36px; height: 36px; border-radius: 50%; padding: 0; border: 0;
+  background: #fff; color: #e03150; display: flex; align-items: center; justify-content: center; box-shadow: 0 3px 10px #0003; }
+.card-x svg { width: 18px; height: 18px; stroke-width: 3; }
+#follow-card .step { padding-right: 44px; }
+#follow-card .big { padding-right: 40px; }
+.legs-all [data-leg] { cursor: pointer; border-radius: 10px; }
