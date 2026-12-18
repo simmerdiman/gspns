@@ -5,7 +5,7 @@
 window.Follow = (() => {
   const K = "gspns.follow";
   let st = null;              // {j, plan:{from,to,date}, built, leg, prog, auto, alerted, started}
-  let timer = null, wake = null, actx = null, lastDrawKey = "";
+  let timer = null, wake = null, actx = null, lastDrawKey = "", lastScroll = "";
 
   const active = () => !!st;
   const legs = () => st.j.legs;
@@ -257,6 +257,12 @@ window.Follow = (() => {
     }
     card.innerHTML = `<div class="step">${step} · ${T("arriveAt", { t: fmt(st.j.arrive) })}</div>${html}<div class="gps ${fix ? "" : "warn"}">${gps}</div>`;
     $("follow-legs").innerHTML = list || `<div class="legs-all">${legs().map((x, i) => `<div class="${i === st.leg ? "cur" : i < st.leg ? "done" : ""}">${legHtml(x, st.plan)}</div>`).join("")}</div>`;
+    // keep the next stop in view inside the bottom sheet
+    const nextEl = $("follow-legs").querySelector(".st:not(.passed), .cur");
+    if (nextEl && $("follow-sheet").classList.contains("open") && nextEl.dataset.k !== lastScroll) {
+      lastScroll = nextEl.dataset.k = `${st.leg}:${Math.floor(st.prog + 0.05)}`;
+      nextEl.scrollIntoView({ block: "center", behavior: "smooth" });
+    }
     $("f-prev").disabled = st.leg === 0;
     $("f-next").disabled = st.leg === legs().length - 1;
   }
@@ -273,6 +279,7 @@ window.Follow = (() => {
   $("f-prev").onclick = () => setLeg(st.leg - 1);
   $("f-next").onclick = () => setLeg(st.leg + 1);
   $("f-stop").onclick = () => stop();
+  $("sheet-toggle").onclick = () => { $("follow-sheet").classList.toggle("open"); lastScroll = ""; if (st) renderCard(freshFix()); };
   I18N.onChange(() => { if (st) update(); });
 
   return { start, stop, restore, onPos, active, recenter };

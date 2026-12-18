@@ -95,6 +95,7 @@ window.I18N = (() => {
     yourStop: ["🔔 Ваша остановка — выходите", "🔔 Vaše stajalište — izlazite", "🔔 Your stop — get off"],
     leftN: ["Осталось {n} {w}", "Još {n} {w}", "{n} {w} to go"],
     nextCap: ["Следующая", "Sledeće", "Next"],
+    sheetStops: ["Маршрут и остановки", "Ruta i stajališta", "Route and stops"],
     byTT: ["по расписанию", "po redu vožnje", "timetable"],
     // favourites / history
     favPrompt: ["Название (например: Дом, Работа):", "Naziv (npr. Kuća, Posao):", "Name (e.g. Home, Work):"],
