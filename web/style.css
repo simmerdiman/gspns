@@ -91,8 +91,6 @@ button:active { transform: scale(.97); }
   input, select { font-size: 16px; }   /* iOS zooms into smaller inputs */
 }
 
-#me { position: absolute; right: 12px; bottom: calc(28px + env(safe-area-inset-bottom)); z-index: 1000; width: 46px; height: 46px; border-radius: 50%;
-  font-size: 22px; padding: 0; background: var(--surface); color: var(--accent); border: 0; box-shadow: var(--shadow); }
 
 /* favourites + history */
 #favs { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 0; }
@@ -128,12 +126,6 @@ button:active { transform: scale(.97); }
 .follow-btns button { flex: 1; font-weight: 600; }
 #f-stop { color: var(--danger); }
 #follow-legs { background: var(--surface); border-radius: 16px; padding: 8px 10px; box-shadow: var(--shadow); }
-.stops .st { display: flex; gap: 10px; padding: 5px 8px; border-left: 3px solid var(--accent); font-size: 14px; }
-.stops .st .t { flex: 0 0 46px; color: var(--warn); font-variant-numeric: tabular-nums; }
-.stops .st.passed { color: var(--faint); border-left-color: var(--border-strong); }
-.stops .st.passed .t { color: var(--faint); }
-.stops .st.exit { font-weight: 700; }
-.stops .st.board { font-weight: 600; }
 .legs-all .done { opacity: .5; }
 .legs-all .cur { background: var(--accent-soft); border-radius: 10px; }
 
@@ -200,11 +192,6 @@ html.gated #splash { display: none; }
 @keyframes sp-dot { 50% { opacity: 1; transform: translateY(-3px); } }
 @media (prefers-reduced-motion: reduce) { #splash * { animation-duration: .01s !important; animation-delay: 0s !important; } }
 
-/* language + theme: round buttons on the map, top right */
-#map-tools { position: absolute; top: calc(10px + env(safe-area-inset-top, 0px) * 0); right: 12px; z-index: 1000; display: flex; flex-direction: column; gap: 8px; }
-.mapbtn { width: 42px; height: 42px; border-radius: 50%; padding: 0; border: 0; background: var(--surface); color: var(--accent);
-  font-size: 14px; font-weight: 750; box-shadow: var(--shadow); }
-#theme.mapbtn { font-size: 19px; }
 
 /* ---------------------------------------------------------------- follow mode: the map fills the screen,
    the trip card floats on top, the stop list is a bottom sheet */
@@ -213,22 +200,21 @@ body.following #panel { position: fixed; top: 0; left: 0; right: 0; width: auto;
   background: transparent; border: 0; overflow: visible; pointer-events: none; padding: max(10px, env(safe-area-inset-top)) 10px 0; }
 body.following #follow-view > * { pointer-events: auto; }
 body.following #follow-card, body.following .follow-btns { max-width: 460px; }
-body.following #follow-card { background: linear-gradient(135deg, #285affe8, #7c3aede8); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+body.following #follow-card { background: linear-gradient(135deg, #285aff, #7c3aed);
   box-shadow: 0 10px 30px #1a1f3a40; }
 body.following .follow-btns { margin: 8px 0 0; }
 body.following .follow-btns button { background: color-mix(in srgb, var(--surface) 82%, transparent); -webkit-backdrop-filter: blur(12px);
   backdrop-filter: blur(12px); border: 0; box-shadow: var(--shadow); padding: 8px 10px; font-size: 14px; }
-body.following #map-tools, body.following .leaflet-control-zoom { display: none; }
-body.following #me { bottom: calc(var(--sheet-h, 60px) + 14px); }
 body.following .leaflet-bottom { margin-bottom: var(--sheet-h, 60px); }
 #follow-sheet { display: none; }
-body.following #follow-sheet { display: block; position: fixed; left: 0; right: 0; bottom: 0; z-index: 1600; max-width: 560px; margin: 0 auto;
-  background: var(--surface); border-radius: 20px 20px 0 0; box-shadow: 0 -6px 24px #0003; padding-bottom: env(safe-area-inset-bottom); }
+body.following #follow-sheet { display: block; position: fixed; left: 0; right: 0; bottom: calc(0px - var(--gap, 0px)); z-index: 1600; max-width: 560px; margin: 0 auto;
+  background: var(--surface); border-radius: 20px 20px 0 0; box-shadow: 0 -6px 24px #0003; padding-bottom: calc(env(safe-area-inset-bottom) * .6); }
 #sheet-toggle { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 100%; border: 0; background: none;
   padding: 7px 12px 8px; font-weight: 650; color: var(--muted); font-size: 14px; }
 #sheet-toggle .grip { width: 38px; height: 5px; border-radius: 3px; background: var(--border-strong); }
-body.following #follow-legs { display: none; box-shadow: none; border-radius: 0; max-height: 30vh; overflow-y: auto; overscroll-behavior: contain; padding: 0 12px 12px; }
-#follow-sheet.open #follow-legs { display: block; }
+body.following #follow-legs { display: block; box-shadow: none; border-radius: 0; max-height: 0; overflow: hidden; overscroll-behavior: contain;
+  padding: 0 12px; transition: max-height .32s cubic-bezier(.3, .7, .3, 1), padding .32s; }
+#follow-sheet.open #follow-legs { max-height: 32vh; overflow-y: auto; padding-bottom: 10px; }
 
 /* compact main screen: the map gets more room */
 .field label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }   /* names are in the placeholders */
@@ -238,7 +224,6 @@ body.following #follow-legs { display: none; box-shadow: none; border-radius: 0;
 #to { box-shadow: inset 4px 0 0 #ef4444; }        /* red = destination */
 #from:focus, #to:focus { box-shadow: 0 0 0 3px #4f46e530; }
 #favs { margin-top: 8px; }
-.hist-btn.on { background: var(--accent-soft); border-color: var(--accent); }
 #history { margin-top: 8px; }
 #msg { margin: 8px 2px; font-size: 13px; }
 #msg:empty { margin: 0; }
@@ -259,5 +244,77 @@ body.following #follow-sheet.open #sheet-label::after { content: " ▾"; }
     box-shadow: 0 12px 32px #10143a55; }
   html[data-theme="dark"] body:not(.following) #panel { box-shadow: 0 12px 36px #000c; }
   body:not(.following) .leaflet-top { top: var(--panel-h, 0px); }
-  body:not(.following) #map-tools { top: calc(var(--panel-h, 0px) + 10px); }
 }
+
+/* ---------------------------------------------------------------- bottom dock: history, my location, language, theme */
+:root { --dock-h: calc(58px + env(safe-area-inset-bottom) * .7); }
+#dock { position: fixed; left: 0; right: 0; bottom: calc(0px - var(--gap, 0px)); z-index: 1200; display: flex; justify-content: space-around;
+  padding: 6px 6px calc(4px + env(safe-area-inset-bottom) * .7); border-radius: 24px 24px 0 0;
+  border-top: 3px solid transparent;                 /* same gradient rim as the top card */
+  background: linear-gradient(var(--bg), var(--bg)) padding-box, linear-gradient(90deg, #285aff, #7c3aed) border-box;
+  box-shadow: 0 -10px 30px #10143a40; }
+html[data-theme="dark"] #dock { box-shadow: 0 -10px 34px #000b; }
+@media (min-width: 761px) { #dock { position: absolute; left: 50%; right: auto; transform: translateX(-50%); width: 380px; bottom: 12px; border-radius: 22px; border-top: 0; padding: 6px; } }
+#dock button { flex: 1; max-width: 96px; border: 0; background: none; box-shadow: none; display: flex; flex-direction: column; align-items: center;
+  gap: 3px; padding: 5px 0; font-size: 11px; font-weight: 600; color: var(--muted); border-radius: 14px; }
+#dock button:hover { background: var(--surface2); }
+#dock button.on { color: var(--accent); background: var(--accent-soft); }
+#dock svg, #dock .ic { width: 24px; height: 24px; display: block; }
+svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+svg .dot, svg .fill { fill: currentColor; stroke: none; }
+#dock #lang .ic { width: auto; min-width: 28px; height: 22px; margin: 1px 0; padding: 0 4px; border: 1.8px solid currentColor; border-radius: 7px;
+  font-size: 11px; font-weight: 800; line-height: 19px; font-style: normal; }
+#dock #theme .ic { font-style: normal; }
+body.following #dock, body.following #hist-sheet { display: none; }
+
+/* history sheet above the dock */
+.sheet { position: fixed; left: 8px; right: 8px; bottom: calc(var(--dock-h) + 8px); z-index: 1190; max-height: calc(100vh - var(--panel-h, 0px) - var(--dock-h) - 28px); overflow-y: auto;
+  overscroll-behavior: contain; background: var(--surface); border-radius: 18px; box-shadow: 0 10px 34px #10143a55; padding: 6px 12px 8px; }
+@media (min-width: 761px) { .sheet { position: absolute; left: 50%; right: auto; transform: translateX(-50%); width: 380px; bottom: 84px; } }
+.sheet[hidden] { display: none; }
+#history { margin: 0; padding: 0; box-shadow: none; background: none; }
+.hist-empty { padding: 14px 4px; color: var(--faint); text-align: center; }
+
+/* map controls stay above the dock */
+body:not(.following) .leaflet-bottom { margin-bottom: var(--dock-h); }
+@media (min-width: 761px) { body:not(.following) .leaflet-bottom { margin-bottom: 0; } }
+
+/* "where am I" round button: only in follow mode (the dock has it otherwise) */
+#me { display: none; }
+body.following #me { display: flex; align-items: center; justify-content: center; position: absolute; right: 12px; z-index: 1000;
+  bottom: calc(var(--sheet-h, 60px) + 14px); transition: bottom .3s ease; width: 48px; height: 48px; padding: 0; border: 0; border-radius: 50%;
+  background: var(--surface); color: var(--accent); box-shadow: var(--shadow); }
+#me svg { width: 24px; height: 24px; }
+
+/* map credits: a small (i); tap shows the text */
+.credits { display: flex; align-items: center; gap: 6px; margin: 0 0 8px 8px !important; font-size: 11px; }
+.credits button { width: 22px; height: 22px; border-radius: 50%; padding: 0; border: 0; font: italic 700 12px/22px Georgia, serif;
+  background: color-mix(in srgb, var(--surface) 85%, transparent); color: var(--muted); box-shadow: var(--shadow); }
+.credits span { display: none; background: color-mix(in srgb, var(--surface) 92%, transparent); color: var(--muted); padding: 3px 8px; border-radius: 10px; }
+.credits.open span { display: inline; }
+.credits a { color: var(--accent); }
+
+/* iPhone home-screen app with a translucent status bar reports the screen shorter by the status bar height:
+   --gap (install.js) moves everything pinned to the bottom down to the real bottom edge */
+html, body { min-height: calc(100% + var(--gap, 0px)); }
+body.following #map-wrap, body:not(.following) #map-wrap { bottom: calc(0px - var(--gap, 0px)); }
+
+/* stops of the ride: rail on the left, a marker slides along it with the bus */
+.stops { position: relative; padding-left: 30px; }
+.stops .rail { position: absolute; left: 12px; top: 14px; bottom: 14px; width: 4px; border-radius: 2px; background: var(--border); }
+.stops .rail i { position: absolute; left: 0; top: 0; width: 100%; border-radius: 2px; background: var(--grad); transition: height .8s ease; }
+.stops .mark { position: absolute; left: 3px; top: 0; width: 22px; height: 22px; border-radius: 50%; background: var(--grad); color: #fff;
+  display: flex; align-items: center; justify-content: center; box-shadow: 0 0 0 3px var(--surface), 0 3px 8px #4f46e566;
+  transition: transform .8s cubic-bezier(.3, .7, .3, 1); z-index: 2; }
+.stops .mark svg { width: 16px; height: 16px; stroke-width: 2.6; }
+.stops.riding .mark { animation: mark-pulse 1.6s ease-in-out infinite; }
+@keyframes mark-pulse { 50% { box-shadow: 0 0 0 3px var(--surface), 0 0 0 9px #4f46e533; } }
+.stops .st { position: relative; display: flex; gap: 10px; padding: 7px 4px; font-size: 14px; align-items: baseline; }
+.stops .st::before { content: ""; position: absolute; left: -22px; top: 50%; width: 10px; height: 10px; margin-top: -5px; border-radius: 50%;
+  background: var(--surface); border: 2px solid var(--accent); box-sizing: border-box; }
+.stops .st .t { flex: 0 0 46px; color: var(--warn); font-variant-numeric: tabular-nums; }
+.stops .st.passed { color: var(--faint); }
+.stops .st.passed::before { background: var(--accent); border-color: var(--accent); opacity: .5; }
+.stops .st.passed .t { color: var(--faint); }
+.stops .st.exit, .stops .st.board { font-weight: 700; }
+.stops .st.exit::before { width: 14px; height: 14px; margin-top: -7px; left: -24px; background: #ef4444; border-color: #ef4444; }

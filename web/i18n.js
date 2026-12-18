@@ -30,6 +30,9 @@ window.I18N = (() => {
     themeDark: ["☾ Тёмная", "☾ Tamna", "☾ Dark"],
     themeAutoTip: ["Тёмная после заката ({set}), светлая с восхода ({rise})", "Tamna posle zalaska ({set}), svetla od izlaska ({rise})", "Dark after sunset ({set}), light from sunrise ({rise})"],
     themeTip: ["Тема оформления", "Tema", "Theme"],
+    langShort: ["Язык", "Jezik", "Language"],
+    themeShort: ["Тема", "Tema", "Theme"],
+    histEmpty: ["Здесь появятся ваши поездки", "Ovde će se pojaviti vaše vožnje", "Your trips will appear here"],
     langTip: ["Язык", "Jezik", "Language"],
     fromHere: ["Отсюда", "Odavde", "From here"],
     toHere: ["Сюда", "Ovde", "To here"],
@@ -164,7 +167,7 @@ window.I18N = (() => {
     const meta = document.querySelector('meta[name="apple-mobile-web-app-title"]');
     if (meta) meta.content = t("short");
     document.title = t("title");
-    const b = document.getElementById("lang");
+    const b = document.querySelector("#lang .ic") || document.getElementById("lang");
     if (b) b.textContent = lang.toUpperCase();
   }
   function set(l, remember = true) {

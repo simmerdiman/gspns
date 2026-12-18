@@ -62,7 +62,6 @@
       <input type="datetime-local" id="when" hidden>
     </form>
     <div id="favs"></div>
-    <div id="history"></div>
     <div id="msg"></div>
     <div id="results"></div>
     <div id="foot"></div>
@@ -82,11 +81,14 @@
 </div>
 <div id="map-wrap">
   <div id="map"></div>
-  <div id="map-tools">
-    <button type="button" id="lang" class="mapbtn" data-i18n-title="langTip">RU</button>
-    <button type="button" id="theme" class="mapbtn">◐</button>
-  </div>
-  <button type="button" id="me" data-i18n-title="whereAmI">⌖</button>
+  <button type="button" id="me" data-i18n-title="whereAmI"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="2.4" class="dot"/><path d="M12 2v3.5M12 18.5V22M2 12h3.5M18.5 12H22"/></svg></button>
+  <div id="hist-sheet" class="sheet" hidden><div id="history"></div></div>
+  <nav id="dock">
+    <button type="button" id="d-hist"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg><span data-i18n="history">История</span></button>
+    <button type="button" id="d-me"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="2.4" class="dot"/><path d="M12 2v3.5M12 18.5V22M2 12h3.5M18.5 12H22"/></svg><span data-i18n="whereAmI">Где я</span></button>
+    <button type="button" id="lang"><b class="ic">RU</b><span data-i18n="langShort">Язык</span></button>
+    <button type="button" id="theme"><i class="ic"></i><span data-i18n="themeShort">Тема</span></button>
+  </nav>
 </div>
 <script src="vendor/leaflet.js?v=__V__"></script>
 <script src="raptor.js?v=__V__"></script>

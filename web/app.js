@@ -22,8 +22,23 @@ let msgKey = null;
 function msg(text, err) { msgKey = null; $("msg").textContent = text; $("msg").className = err ? "err" : ""; }
 
 // ---------------------------------------------------------------- map
-const map = L.map("map", { zoomControl: true }).setView([45.2551, 19.8452], 13);
-map.attributionControl.setPrefix(false);
+const phone = () => matchMedia("(max-width: 760px)").matches;
+const map = L.map("map", { zoomControl: !phone(), attributionControl: false }).setView([45.2551, 19.8452], 13);   // phones zoom with two fingers
+// map credits behind a small (i) button: tap to show / hide
+const Credits = L.Control.extend({
+  options: { position: "bottomleft" },
+  onAdd() {
+    const box = L.DomUtil.create("div", "credits");
+    box.innerHTML = '<button type="button" aria-label="Map data">i</button><span></span>';
+    L.DomEvent.disableClickPropagation(box);
+    box.querySelector("button").onclick = () => box.classList.toggle("open");
+    this._text = box.querySelector("span");
+    return box;
+  },
+  setText(html) { this._text.innerHTML = html; },
+});
+const credits = new Credits().addTo(map);
+credits.setText('© <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a>');
 const routeLayer = L.layerGroup().addTo(map);
 const pinLayer = L.layerGroup().addTo(map);
 const pinIcon = ch => L.divIcon({ className: "pin", html: ch, iconSize: [26, 26], iconAnchor: [13, 24] });
@@ -68,7 +83,7 @@ const Base = (() => {
       const s = await style(dark);
       if (k !== key) return;
       if (layer && layer.getMaplibreMap) layer.getMaplibreMap().setStyle(s);
-      else { if (layer) map.removeLayer(layer); layer = L.maplibreGL({ style: s, attribution: ATTR }).addTo(map); }
+      else { if (layer) map.removeLayer(layer); layer = L.maplibreGL({ style: s }).addTo(map); credits.setText(ATTR); }
     } catch (e) {
       key = "";
       if (!layer) layer = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap" }).addTo(map);
@@ -160,6 +175,7 @@ function useGps() {
 }
 
 $("gps").onclick = () => { useGps(); if (place.to) search(); };
+$("d-me").onclick = () => $("me").click();
 $("me").onclick = () => {
   startWatch();
   if (window.Follow && Follow.active()) Follow.recenter();
@@ -491,7 +507,8 @@ function fitAll() {
   const b = L.latLngBounds([]);
   routeLayer.eachLayer(l => l.getBounds ? b.extend(l.getBounds()) : l.getLatLng && b.extend(l.getLatLng()));
   pinLayer.eachLayer(l => b.extend(l.getLatLng()));
-  if (b.isValid()) map.fitBounds(b, { paddingTopLeft: [30, panelH() + 30], paddingBottomRight: [30, 30], maxZoom: 16 });
+  const dock = document.body.classList.contains("following") ? 0 : $("dock").offsetHeight;
+  if (b.isValid()) map.fitBounds(b, { paddingTopLeft: [30, panelH() + 30], paddingBottomRight: [30, dock + 30], maxZoom: 16 });
 }
 
 // ---------------------------------------------------------------- footer + language / theme changes

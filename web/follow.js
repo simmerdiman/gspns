@@ -252,11 +252,24 @@ window.Follow = (() => {
           <div>${T("nextCap")}: <b>${esc(net.name[P.stops[nextIdx]])}</b></div>
           <div class="sub">${T("exitCap")}: <b>${esc(exitName)}</b> · ≈ ${mins(remain)} ${T("min")} (~${fmt(l.arr)} ${T("byTT")})</div>`;
       }
-      list = `<div class="stops">${stopsAhead(l).map(s => `<div class="st ${s.passed ? "passed" : ""} ${s.i === l.to ? "exit" : ""} ${s.i === l.from ? "board" : ""}">
-          <span class="t">${s.i === l.from && l.from === 0 ? "" : "~"}${fmt(s.t)}</span><span>${esc(s.name)}</span></div>`).join("")}</div>`;
+      list = stopsAhead(l).map(s => `<div class="st ${s.passed ? "passed" : ""} ${s.i === l.to ? "exit" : ""} ${s.i === l.from ? "board" : ""}">
+          <span class="t">${s.i === l.from && l.from === 0 ? "" : "~"}${fmt(s.t)}</span><span class="n">${esc(s.name)}</span></div>`).join("");
     }
     card.innerHTML = `<div class="step">${step} · ${T("arriveAt", { t: fmt(st.j.arrive) })}</div>${html}<div class="gps ${fix ? "" : "warn"}">${gps}</div>`;
-    $("follow-legs").innerHTML = list || `<div class="legs-all">${legs().map((x, i) => `<div class="${i === st.leg ? "cur" : i < st.leg ? "done" : ""}">${legHtml(x, st.plan)}</div>`).join("")}</div>`;
+    const box = $("follow-legs");
+    if (list) {
+      // stops of the ride with a rail on the left and a marker that slides along it with the bus
+      let wrap = box.querySelector(".stops");
+      if (!wrap || wrap.dataset.leg !== String(st.leg)) {
+        box.innerHTML = `<div class="stops" data-leg="${st.leg}"><div class="rail"><i></i></div><div class="mark"><svg viewBox="0 0 24 24"><path d="M7 10l5 5 5-5"/></svg></div><div class="rows"></div></div>`;
+        wrap = box.querySelector(".stops");
+      }
+      const rows = wrap.querySelector(".rows");
+      if (rows.dataset.html !== list) { rows.innerHTML = list; rows.dataset.html = list; }
+      requestAnimationFrame(() => placeMark(wrap, l));
+    } else {
+      box.innerHTML = `<div class="legs-all">${legs().map((x, i) => `<div class="${i === st.leg ? "cur" : i < st.leg ? "done" : ""}">${legHtml(x, st.plan)}</div>`).join("")}</div>`;
+    }
     // keep the next stop in view inside the bottom sheet
     const nextEl = $("follow-legs").querySelector(".st:not(.passed), .cur");
     if (nextEl && $("follow-sheet").classList.contains("open") && nextEl.dataset.k !== lastScroll) {
@@ -266,6 +279,20 @@ window.Follow = (() => {
     document.documentElement.style.setProperty("--sheet-h", $("follow-sheet").offsetHeight + "px");   // map buttons sit above the sheet
     $("f-prev").disabled = st.leg === 0;
     $("f-next").disabled = st.leg === legs().length - 1;
+  }
+
+  // marker position: between the centres of the two stop rows around the current (fractional) position
+  function placeMark(wrap, l) {
+    const els = wrap.querySelectorAll(".st");
+    if (!els.length) return;
+    const boarded = st.prog >= l.from + 0.15;
+    const p = boarded ? Math.max(l.from, Math.min(l.to, st.prog)) : l.from;
+    const i = Math.min(els.length - 1, Math.floor(p - l.from)), f = p - l.from - i;
+    const c = el => el.offsetTop + el.offsetHeight / 2;
+    const y = c(els[i]) + (i + 1 < els.length ? f * (c(els[i + 1]) - c(els[i])) : 0);
+    wrap.querySelector(".mark").style.transform = `translateY(${y - 11}px)`;
+    wrap.querySelector(".rail i").style.height = `${Math.max(0, y - c(els[0]))}px`;
+    wrap.classList.toggle("riding", boarded);
   }
 
   function redraw() {
@@ -280,6 +307,8 @@ window.Follow = (() => {
   $("f-prev").onclick = () => setLeg(st.leg - 1);
   $("f-next").onclick = () => setLeg(st.leg + 1);
   $("f-stop").onclick = () => stop();
+  const sheetH = () => document.documentElement.style.setProperty("--sheet-h", $("follow-sheet").offsetHeight + "px");
+  $("follow-legs").addEventListener("transitionend", sheetH);       // the sheet animates: measure when it has settled
   $("sheet-toggle").onclick = () => { $("follow-sheet").classList.toggle("open"); lastScroll = ""; if (st) renderCard(freshFix()); };
   I18N.onChange(() => { if (st) update(); });
 

@@ -5,6 +5,11 @@
   const MODES = { auto: "themeAuto", light: "themeLight", dark: "themeDark" }, ORDER = ["auto", "light", "dark"];
   const tr = (k, v) => (window.I18N ? I18N.t(k, v) : k);
   const hooks = [];
+  const ICONS = {
+    auto: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" class="fill"/></svg>',
+    light: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg>',
+    dark: '<svg viewBox="0 0 24 24"><path d="M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10z"/></svg>',
+  };
   let lastDark = null;
   const rad = Math.PI / 180;
 
@@ -36,7 +41,8 @@
     if (meta) meta.content = dark ? "#0d0f1c" : "#f3f4fa";
     const b = document.getElementById("theme");
     if (b) {
-      b.textContent = tr(MODES[m]).split(" ")[0];          // icon only on the map; the full name is the tooltip
+      const ic = b.querySelector(".ic") || b;
+      ic.innerHTML = ICONS[m];
       const s = sun(new Date()), hm = t => new Date(t).toLocaleTimeString(window.I18N ? I18N.locale : "ru-RU", { hour: "2-digit", minute: "2-digit" });
       b.title = tr(MODES[m]).replace(/^\S+\s/, "") + " · " + (m === "auto" ? tr("themeAutoTip", { set: hm(s.set), rise: hm(s.rise) }) : tr("themeTip"));
     }
