@@ -48,12 +48,10 @@ button { padding: 9px 12px; border: 1px solid var(--border); border-radius: 12px
 button:hover { background: var(--surface2); }
 button:active { transform: scale(.97); }
 .row button { min-width: 44px; font-size: 17px; background: var(--surface2); border-color: transparent; color: var(--accent); }
-#go, .go-btn { background: var(--grad); border: 0; color: #fff; font-weight: 650; box-shadow: 0 4px 14px #4f46e540; }
-#go:hover, .go-btn:hover { filter: brightness(1.06); background: var(--grad); }
-#go { padding: 10px 20px; }
+.go-btn { background: var(--grad); border: 0; color: #fff; font-weight: 650; box-shadow: 0 4px 14px #4f46e540; }
+.go-btn:hover { filter: brightness(1.06); background: var(--grad); }
 .when { display: flex; gap: 6px; }
 .when select { flex: 1 1 auto; min-width: 0; }
-#go { flex: 0 0 auto; }
 #when { display: block; width: 100%; margin-top: 8px; }
 #when[hidden] { display: none; }
 .sugg { list-style: none; margin: 4px 0 0; padding: 4px; position: absolute; left: 0; right: 0; background: var(--surface);

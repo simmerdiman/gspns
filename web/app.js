@@ -245,10 +245,17 @@ for (const which of ["from", "to"]) {
   ul.addEventListener("mousedown", e => e.preventDefault());
   inp.addEventListener("keydown", e => {
     if (e.key === "Escape") hideSugg(which);
-    if (e.key === "Enter" && ul.style.display === "block" && ul.querySelector("li:not(.title)")) {
-      e.preventDefault(); ul.querySelector("li:not(.title)").click();
-    }
+    if (e.key !== "Enter") return;
+    e.preventDefault();
+    if (ul.style.display === "block" && ul.querySelector("li:not(.title)")) ul.querySelector("li:not(.title)").click();
+    else { hideSugg(which); inp.blur(); }
   });
+  // no "Search" button: a typed address that was not picked from the list is looked up when the field is left
+  inp.addEventListener("blur", () => setTimeout(() => {
+    if (place[which] || !inp.value.trim() || document.activeElement === inp) return;
+    const other = which === "from" ? "to" : "from";
+    if (place[other] || $(other).value.trim() || which === "to") search();
+  }, 250));
 }
 // a tap anywhere outside a field and its list closes the list
 document.addEventListener("pointerdown", e => {
@@ -276,7 +283,7 @@ $("when-mode").onchange = () => {
 };
 $("when").onchange = () => { if (place.from && place.to) search(); };
 
-$("form").onsubmit = ev => { ev.preventDefault(); hideSugg("from"); hideSugg("to"); document.activeElement.blur(); search(); };
+$("form").onsubmit = ev => { ev.preventDefault(); hideSugg("from"); hideSugg("to"); document.activeElement.blur(); };
 
 // ---------------------------------------------------------------- search
 // silent = automatic refresh: same places, new "now", keep the selected option and the map view.
