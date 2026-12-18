@@ -85,8 +85,8 @@ function onPos(p) {
   me.pos = fix;
   const ll = [fix.lat, fix.lon];
   if (!me.dot) {
-    me.ring = L.circle(ll, { radius: fix.acc, color: "#2f6fdd", weight: 1, fillOpacity: .12, interactive: false }).addTo(map);
-    me.dot = L.circleMarker(ll, { radius: 8, color: "#fff", weight: 3, fillColor: "#2f6fdd", fillOpacity: 1 }).addTo(map);
+    me.ring = L.circle(ll, { radius: fix.acc, color: "#4f46e5", weight: 1, fillOpacity: .12, interactive: false }).addTo(map);
+    me.dot = L.circleMarker(ll, { radius: 8, color: "#fff", weight: 3, fillColor: "#4f46e5", fillOpacity: 1 }).addTo(map);
   } else {
     me.ring.setLatLng(ll).setRadius(fix.acc);
     me.dot.setLatLng(ll);

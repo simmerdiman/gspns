@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#2f6fdd">
+<meta name="theme-color" content="#f3f4fa">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Автобусы НС">
@@ -13,11 +13,16 @@
 <title>GSP Novi Sad — маршрут</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="style.css">
+<script src="theme.js"></script>
 </head>
 <body>
 <div id="panel">
   <div id="plan-view">
-    <h1>Автобусы Нови-Сада</h1>
+    <div class="app-head">
+      <img src="icon-192.png" alt="">
+      <h1>Автобусы Нови-Сада</h1>
+      <button type="button" id="theme">◐ Авто</button>
+    </div>
     <form id="form" autocomplete="off">
       <div class="field">
         <label for="from">Откуда</label>

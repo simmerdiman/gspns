@@ -1,27 +1,46 @@
-# Draws the app icon (blue square, white bus) for the PWA / iOS home screen.
+# App icon "A": white route from a stop ring to a map pin on a blue-violet gradient.
+# Writes apple-touch-icon.png (180), icon-192/512.png and icon-maskable-512.png into the given folder.
 from PIL import Image, ImageDraw
-import sys, os
+import sys, os, math
+S = 2048
+C1, C2 = (40, 90, 255), (124, 58, 237)          # gradient corners (top-left -> bottom-right)
+
+def gradient():
+    g = Image.linear_gradient("L").resize((S * 2, S * 2)).rotate(45).crop((S // 2, S // 2, S * 3 // 2, S * 3 // 2))
+    return Image.composite(Image.new("RGB", (S, S), C2), Image.new("RGB", (S, S), C1), g)
+
+def bez(p0, p1, p2, p3, n=300):
+    return [((1-t)**3*p0[0] + 3*(1-t)**2*t*p1[0] + 3*(1-t)*t*t*p2[0] + t**3*p3[0],
+             (1-t)**3*p0[1] + 3*(1-t)**2*t*p1[1] + 3*(1-t)*t*t*p2[1] + t**3*p3[1]) for t in (i / n for i in range(n + 1))]
+
+def glyph():
+    """White glyph as an alpha mask; holes are cut (transparent) so the gradient shows through."""
+    m = Image.new("L", (S, S), 0); d = ImageDraw.Draw(m)
+    w = 150
+    sx, sy = 560, 1500                      # start stop
+    cx, cy, r = 1460, 600, 260              # pin head
+    tip = (cx, cy + r * 1.75)
+    end = (cx, tip[1] + 110)                # route stops just short of the pin tip
+    for x, y in bez((sx, sy), (sx + 620, sy), (cx, end[1] + 330), end):
+        d.ellipse([x - w / 2, y - w / 2, x + w / 2, y + w / 2], fill=255)
+    d.ellipse([sx - 230, sy - 230, sx + 230, sy + 230], fill=255)
+    d.ellipse([sx - 110, sy - 110, sx + 110, sy + 110], fill=0)
+    d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=255)
+    a = math.radians(35)
+    d.polygon([(cx - r * math.cos(a), cy + r * math.sin(a)), (cx + r * math.cos(a), cy + r * math.sin(a)), tip], fill=255)
+    d.ellipse([cx - 105, cy - 105, cx + 105, cy + 105], fill=0)
+    return m
+
+def icon(size, scale=1.0):
+    bg = gradient(); m = glyph()
+    if scale != 1.0:
+        k = int(S * scale); small = m.resize((k, k), Image.LANCZOS)
+        m = Image.new("L", (S, S), 0); m.paste(small, ((S - k) // 2, (S - k) // 2))
+    bg.paste(Image.new("RGB", (S, S), (255, 255, 255)), (0, 0), m)
+    return bg.resize((size, size), Image.LANCZOS)
+
 out = sys.argv[1]
-def icon(size, pad=0.0):
-    S = 1024
-    im = Image.new("RGB", (S, S), (47, 111, 221))
-    d = ImageDraw.Draw(im)
-    k = 1 - 2 * pad
-    def r(x0, y0, x1, y1):  # coords in a 0..1024 box, shrunk for maskable padding
-        f = lambda v: S / 2 + (v - S / 2) * k
-        return [f(x0), f(y0), f(x1), f(y1)]
-    w = (255, 255, 255); b = (47, 111, 221)
-    d.rounded_rectangle(r(232, 190, 792, 780), radius=90 * k, fill=w)          # body
-    d.rounded_rectangle(r(292, 270, 732, 520), radius=40 * k, fill=b)          # windscreen
-    d.rounded_rectangle(r(392, 214, 632, 246), radius=16 * k, fill=b)          # route sign
-    d.ellipse(r(300, 600, 400, 700), fill=b)                                   # lights
-    d.ellipse(r(624, 600, 724, 700), fill=b)
-    d.rounded_rectangle(r(272, 760, 392, 850), radius=30 * k, fill=w)          # wheels
-    d.rounded_rectangle(r(632, 760, 752, 850), radius=30 * k, fill=w)
-    d.rounded_rectangle(r(190, 300, 232, 440), radius=18 * k, fill=w)          # mirrors
-    d.rounded_rectangle(r(792, 300, 834, 440), radius=18 * k, fill=w)
-    return im.resize((size, size), Image.LANCZOS)
 icon(180).save(os.path.join(out, "apple-touch-icon.png"))
 icon(192).save(os.path.join(out, "icon-192.png"))
 icon(512).save(os.path.join(out, "icon-512.png"))
-icon(512, pad=0.12).save(os.path.join(out, "icon-maskable-512.png"))
+icon(512, 0.78).save(os.path.join(out, "icon-maskable-512.png"))
