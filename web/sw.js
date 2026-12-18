@@ -2,13 +2,13 @@
 // App files, timetable and address book: network first (fresh when online), cached copy when offline.
 // Map libraries: cache first. OpenFreeMap: style JSON network first (it points to versioned tiles),
 // tiles / fonts / sprites cache first (their URLs change when the data changes).
-const APP = "gspns-app-v5", TILES = "gspns-tiles-v2", MAX_TILES = 3000;
+const APP = "gspns-app-__V__", TILES = "gspns-tiles-v2", MAX_TILES = 3000;
 const SHELL = ["./", "index.html", "style.css", "i18n.js", "theme.js", "install.js", "raptor.js", "geocode.js", "walk.js", "app.js",
   "saved.js", "follow.js", "network.json", "places.json", "walk.bin", "manifest.webmanifest", "apple-touch-icon.png", "icon-192.png",
   "vendor/leaflet.js", "vendor/leaflet.css", "vendor/maplibre-gl.js", "vendor/maplibre-gl.css", "vendor/leaflet-maplibre-gl.js"];
 
 self.addEventListener("install", e => {
-  e.waitUntil(caches.open(APP).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(APP).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: "reload" })))).then(() => self.skipWaiting()));
 });
 self.addEventListener("activate", e => {
   e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== APP && k !== TILES).map(k => caches.delete(k))))
@@ -21,7 +21,7 @@ async function networkFirst(req, name, ms) {
   const cache = await caches.open(name);
   const key = req.url.split("?")[0];
   try {
-    const res = await Promise.race([fetch(req), timeout(ms)]);
+    const res = await Promise.race([fetch(req, { cache: "no-cache" }), timeout(ms)]);   // revalidate, never a stale HTTP copy
     if (res.ok) cache.put(key, res.clone());
     return res;
   } catch (err) {

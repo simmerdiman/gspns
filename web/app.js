@@ -51,7 +51,7 @@ const Base = (() => {
   }
   let libs = null;          // MapLibre (1 MB) is loaded only when the map is really shown
   const script = src => new Promise((res, rej) => { const e = document.createElement("script"); e.src = src; e.onload = res; e.onerror = rej; document.head.append(e); });
-  const loadLibs = () => libs || (libs = script("vendor/maplibre-gl.js").then(() => script("vendor/leaflet-maplibre-gl.js")).catch(() => {}));
+  const loadLibs = () => libs || (libs = script("vendor/maplibre-gl.js?v=" + window.APPV).then(() => script("vendor/leaflet-maplibre-gl.js?v=" + window.APPV)).catch(() => {}));
   async function set() {
     await loadLibs();
     const dark = document.documentElement.dataset.theme === "dark";
