@@ -36,9 +36,9 @@
     if (meta) meta.content = dark ? "#0d0f1c" : "#f3f4fa";
     const b = document.getElementById("theme");
     if (b) {
-      b.textContent = tr(MODES[m]);
+      b.textContent = tr(MODES[m]).split(" ")[0];          // icon only on the map; the full name is the tooltip
       const s = sun(new Date()), hm = t => new Date(t).toLocaleTimeString(window.I18N ? I18N.locale : "ru-RU", { hour: "2-digit", minute: "2-digit" });
-      b.title = m === "auto" ? tr("themeAutoTip", { set: hm(s.set), rise: hm(s.rise) }) : tr("themeTip");
+      b.title = tr(MODES[m]).replace(/^\S+\s/, "") + " · " + (m === "auto" ? tr("themeAutoTip", { set: hm(s.set), rise: hm(s.rise) }) : tr("themeTip"));
     }
   }
   function cycle() {

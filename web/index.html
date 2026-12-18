@@ -34,12 +34,6 @@
 <div id="install" hidden></div>
 <div id="panel">
   <div id="plan-view">
-    <div class="app-head">
-      <img src="icon-192.png" alt="">
-      <h1 data-i18n="title">Автобусы Нови-Сада</h1>
-      <button type="button" id="lang" class="pill" data-i18n-title="langTip">RU</button>
-      <button type="button" id="theme" class="pill">◐</button>
-    </div>
     <form id="form" autocomplete="off">
       <div class="field">
         <label for="from" data-i18n="from">Откуда</label>
@@ -84,6 +78,10 @@
 </div>
 <div id="map-wrap">
   <div id="map"></div>
+  <div id="map-tools">
+    <button type="button" id="lang" class="mapbtn" data-i18n-title="langTip">RU</button>
+    <button type="button" id="theme" class="mapbtn">◐</button>
+  </div>
   <button type="button" id="me" data-i18n-title="whereAmI">⌖</button>
 </div>
 <script src="vendor/leaflet.js?v=__V__"></script>
