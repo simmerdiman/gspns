@@ -263,6 +263,7 @@ window.Follow = (() => {
       lastScroll = nextEl.dataset.k = `${st.leg}:${Math.floor(st.prog + 0.05)}`;
       nextEl.scrollIntoView({ block: "center", behavior: "smooth" });
     }
+    document.documentElement.style.setProperty("--sheet-h", $("follow-sheet").offsetHeight + "px");   // map buttons sit above the sheet
     $("f-prev").disabled = st.leg === 0;
     $("f-next").disabled = st.leg === legs().length - 1;
   }
