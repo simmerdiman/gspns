@@ -1,7 +1,7 @@
 // Service worker: lets the home-screen app open without network.
 // App files + timetable: network first (fresh when online), cached copy when offline.
 // Leaflet library and map tiles: cache first. Geocoding is never cached here.
-const APP = "gspns-app-v2", TILES = "gspns-tiles-v1", MAX_TILES = 2000;
+const APP = "gspns-app-v3", TILES = "gspns-tiles-v1", MAX_TILES = 2000;
 const SHELL = ["./", "index.html", "style.css", "theme.js", "raptor.js", "geocode.js", "app.js", "saved.js", "follow.js",
   "network.json", "manifest.webmanifest", "apple-touch-icon.png", "icon-192.png",
   "https://unpkg.com/leaflet@1.9.4/dist/leaflet.css", "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"];
