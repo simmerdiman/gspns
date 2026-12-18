@@ -482,12 +482,16 @@ function drawJourney(j, plan, passed) {
   });
 }
 
+// on a phone the panel lies over the top of the map: keep its height for the map controls and the route framing
+const panelH = () => (matchMedia("(max-width: 760px)").matches && !document.body.classList.contains("following") ? $("panel").offsetHeight : 0);
+new ResizeObserver(() => document.documentElement.style.setProperty("--panel-h", panelH() + "px")).observe($("panel"));
+
 function fitAll() {
   map.invalidateSize();
   const b = L.latLngBounds([]);
   routeLayer.eachLayer(l => l.getBounds ? b.extend(l.getBounds()) : l.getLatLng && b.extend(l.getLatLng()));
   pinLayer.eachLayer(l => b.extend(l.getLatLng()));
-  if (b.isValid()) map.fitBounds(b, { padding: [30, 30], maxZoom: 16 });
+  if (b.isValid()) map.fitBounds(b, { paddingTopLeft: [30, panelH() + 30], paddingBottomRight: [30, 30], maxZoom: 16 });
 }
 
 // ---------------------------------------------------------------- footer + language / theme changes

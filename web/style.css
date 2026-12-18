@@ -249,3 +249,15 @@ body.following #follow-legs { display: none; box-shadow: none; border-radius: 0;
 /* status bar is translucent (home-screen app): the map runs under it, controls stay below it */
 body.following #follow-sheet:not(.open) #sheet-label::after { content: " ▴"; }
 body.following #follow-sheet.open #sheet-label::after { content: " ▾"; }
+
+/* phone main screen: the map fills the screen, the panel is a card over its top with rounded corners and a soft shadow */
+@media (max-width: 760px) {
+  body:not(.following) #map-wrap { position: fixed; inset: 0; height: auto; }
+  body:not(.following) #panel { position: relative; z-index: 1100; border-radius: 0 0 26px 26px; padding-bottom: 12px;
+    border: 0; border-bottom: 3px solid transparent;          /* gradient rim along the rounded bottom edge */
+    background: linear-gradient(var(--bg), var(--bg)) padding-box, linear-gradient(90deg, #285aff, #7c3aed) border-box;
+    box-shadow: 0 12px 32px #10143a55; }
+  html[data-theme="dark"] body:not(.following) #panel { box-shadow: 0 12px 36px #000c; }
+  body:not(.following) .leaflet-top { top: var(--panel-h, 0px); }
+  body:not(.following) #map-tools { top: calc(var(--panel-h, 0px) + 10px); }
+}
