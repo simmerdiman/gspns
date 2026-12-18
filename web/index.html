@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#2f6fdd">
+<meta name="mobile-web-app-capable" content="yes">
+<title>GSP Novi Sad — маршрут</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="panel">
+  <h1>Автобусы Нови-Сада</h1>
+  <form id="form" autocomplete="off">
+    <div class="field">
+      <label for="from">Откуда</label>
+      <div class="row">
+        <input id="from" placeholder="Адрес или место" value="">
+        <button type="button" id="gps" title="Моё местоположение">◎</button>
+      </div>
+      <ul class="sugg" id="from-sugg"></ul>
+    </div>
+    <div class="field">
+      <label for="to">Куда</label>
+      <div class="row">
+        <input id="to" placeholder="Например: Bulevar oslobođenja 100" autofocus>
+        <button type="button" id="swap" title="Поменять местами">⇅</button>
+      </div>
+      <ul class="sugg" id="to-sugg"></ul>
+    </div>
+    <div class="field when">
+      <select id="when-mode">
+        <option value="now">Сейчас</option>
+        <option value="dep">Отправление в</option>
+      </select>
+      <input type="datetime-local" id="when" hidden>
+      <button type="submit" id="go">Найти</button>
+    </div>
+  </form>
+  <div id="msg"></div>
+  <div id="results"></div>
+  <div id="foot"></div>
+</div>
+<div id="map"></div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="raptor.js"></script>
+<script src="geocode.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
