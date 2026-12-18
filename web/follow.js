@@ -16,11 +16,9 @@ window.Follow = (() => {
   // ---------------------------------------------------------- geometry
   function prep(P) {
     if (P._stopArc) return;
-    shapeSlice(P, 0, 0);                         // builds P._idx (nearest shape vertex per stop)
-    const arc = [0];
-    for (let i = 1; i < P.shape.length; i++) arc.push(arc[i - 1] + Planner.dist(P.shape[i - 1][0], P.shape[i - 1][1], P.shape[i][0], P.shape[i][1]));
-    P._arc = arc;
-    P._stopArc = P._idx.map(i => arc[i]);
+    const pr = stopProj(P);                       // stop positions along the route line (app.js)
+    P._stopArc = pr.map(x => x.arc);
+    P._seg = pr.map(x => x.i);
   }
 
   // position on a ride leg as a fractional stop index (5.4 = 40 % between stop 5 and 6) + distance off the route
@@ -28,7 +26,7 @@ window.Follow = (() => {
     const P = net.pats[l.p];
     prep(P);
     const n = P.stops.length;
-    const v0 = P._idx[Math.max(0, l.from - 1)], v1 = P._idx[Math.min(n - 1, l.to + 1)];
+    const v0 = P._seg[Math.max(0, l.from - 1)], v1 = Math.min(P.shape.length - 1, P._seg[Math.min(n - 1, l.to + 1)] + 1);
     const k = Math.cos(fix.lat * Math.PI / 180);
     const X = lo => lo * 111320 * k, Y = la => la * 110540;
     const px = X(fix.lon), py = Y(fix.lat);

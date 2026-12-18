@@ -530,22 +530,38 @@ function niceName(s) {
     .replace(/\b(i{1,3}|iv|v|vi{1,3}|ix|x)\b/gi, m => m.toUpperCase()).replace(/\b(Nis|Ns|Gsp|Jgsp)\b/g, m => m.toUpperCase());
 }
 
-// polyline of a pattern between two stop indexes
+// where each stop of a pattern lies on its route line: segment index, position on it, distance along the line.
+// Matched in travel order; a stop takes the first place the line passes it (not a later pass back along the same street).
+function stopProj(P) {
+  if (P._proj) return P._proj;
+  const K = Math.cos(45.25 * Math.PI / 180), S = P.shape;
+  const arc = [0];
+  for (let i = 1; i < S.length; i++) arc.push(arc[i - 1] + Planner.dist(S[i - 1][0], S[i - 1][1], S[i][0], S[i][1]));
+  let last = 0;
+  P._proj = P.stops.map(s => {
+    const px = net.lon[s] * K, py = net.lat[s];
+    let best = null;
+    for (let i = last; i < S.length - 1; i++) {
+      const ax = S[i][1] * K, ay = S[i][0], vx = S[i + 1][1] * K - ax, vy = S[i + 1][0] - ay, L2 = vx * vx + vy * vy;
+      const t = L2 ? Math.max(0, Math.min(1, ((px - ax) * vx + (py - ay) * vy) / L2)) : 0;
+      const d = Math.hypot(px - ax - t * vx, py - ay - t * vy) * 111320;
+      if (!best || d < best.d) best = { i, t, d, pt: [ay + t * vy, (ax + t * vx) / K] };
+      else if (best.d < 40 && d > best.d + 300) break;        // passed the stop and moving away
+    }
+    if (!best) best = { i: Math.max(0, S.length - 2), t: 1, d: 0, pt: S[S.length - 1] };
+    last = best.i;
+    best.arc = arc[best.i] + best.t * (arc[best.i + 1] - arc[best.i] || 0);
+    return best;
+  });
+  P._arc = arc;
+  return P._proj;
+}
+
+// polyline of a pattern between two stop indexes, cut exactly at the stops
 function shapeSlice(P, a, b) {
-  if (!P._idx) {
-    let last = 0;
-    P._idx = P.stops.map(s => {
-      let best = last, bd = Infinity;
-      for (let i = last; i < P.shape.length; i++) {
-        const d = Planner.dist(net.lat[s], net.lon[s], P.shape[i][0], P.shape[i][1]);
-        if (d < bd) { bd = d; best = i; }
-      }
-      last = best;
-      return best;
-    });
-  }
-  const pts = P.shape.slice(P._idx[a], P._idx[b] + 1);
-  return [[net.lat[P.stops[a]], net.lon[P.stops[a]]], ...pts, [net.lat[P.stops[b]], net.lon[P.stops[b]]]];
+  const pr = stopProj(P), A = pr[a], B = pr[b];
+  const mid = B.i > A.i ? P.shape.slice(A.i + 1, B.i + 1) : [];
+  return [[net.lat[P.stops[a]], net.lon[P.stops[a]]], A.pt, ...mid, B.pt, [net.lat[P.stops[b]], net.lon[P.stops[b]]]];
 }
 
 function pt(s, plan) {
