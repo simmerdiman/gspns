@@ -160,18 +160,72 @@ function onPos(p) {
     speed: c.speed, heading: c.heading };
   // a much worse fix right after a good one is usually a cell/wifi jump: skip it
   if (me.pos && fix.acc > Math.max(60, me.pos.acc * 3) && fix.t - me.pos.t < 15000) return;
-  me.pos = fix;
-  const ll = [fix.lat, fix.lon];
+  const sm = smoothFix(fix);
+  me.pos = sm;
   if (!me.dot) {
-    me.ring = L.circle(ll, { radius: fix.acc, color: "#4f46e5", weight: 1, fillOpacity: .12, interactive: false }).addTo(map);
-    me.dot = L.circleMarker(ll, { radius: 8, color: "#fff", weight: 3, fillColor: "#4f46e5", fillOpacity: 1 }).addTo(map);
-  } else {
-    me.ring.setLatLng(ll).setRadius(fix.acc);
-    me.dot.setLatLng(ll);
+    const ll = [sm.lat, sm.lon];
+    me.ring = L.circle(ll, { radius: sm.acc, color: "#4f46e5", weight: 1, fillOpacity: .12, interactive: false }).addTo(map);
+    me.dot = L.marker(ll, { interactive: false, keyboard: false, zIndexOffset: 1000, icon: L.divIcon({ className: "me-mark", iconSize: [26, 26], iconAnchor: [13, 13],
+      html: '<div class="me-dot"><svg viewBox="0 0 24 24"><path d="M12 4.5 18 19l-6-3.6L6 19z"/></svg></div>' }) }).addTo(map);
+  } else glideTo(sm);
+  setHeading(sm);
+  if (place.from && place.from.gps) { place.from.lat = sm.lat; place.from.lon = sm.lon; }
+  me.waiters.splice(0).forEach(f => f(sm));
+  if (window.Follow) Follow.onPos(sm);
+}
+
+// Smoothing: a simple Kalman filter per coordinate. Each fix moves the estimate by its weight:
+// precise fixes count more, vague ones less; how far we may have moved since the last fix grows with speed and time.
+// No snapping to the route - a detour shows as it is.
+const kf = { lat: null, lon: null, P: 0, t: 0 };
+function smoothFix(fix) {
+  if (kf.lat === null || fix.t - kf.t > 30000 || fix.t < kf.t) {
+    Object.assign(kf, { lat: fix.lat, lon: fix.lon, P: fix.acc * fix.acc, t: fix.t });
+    return fix;
   }
-  if (place.from && place.from.gps) { place.from.lat = fix.lat; place.from.lon = fix.lon; }
-  me.waiters.splice(0).forEach(f => f(fix));
-  if (window.Follow) Follow.onPos(fix);
+  const dt = Math.max(0.2, (fix.t - kf.t) / 1000);
+  const v = fix.speed > 0 ? fix.speed : 1.5;                 // m/s; unknown speed = walking pace
+  kf.P += dt * (2 + v) * (2 + v);                           // uncertainty grows while we move
+  const K = kf.P / (kf.P + fix.acc * fix.acc);              // 0..1: how much to trust the new fix
+  kf.lat += K * (fix.lat - kf.lat);
+  kf.lon += K * (fix.lon - kf.lon);
+  kf.P *= 1 - K;
+  kf.t = fix.t;
+  return { ...fix, lat: kf.lat, lon: kf.lon, acc: Math.max(3, Math.sqrt(kf.P)), raw: fix };
+}
+
+// direction arrow: the phone's own heading when moving, else the bearing of the last few metres; a plain dot when standing
+let headFrom = null;
+function setHeading(p) {
+  const raw = p.raw || p;
+  let h = null;
+  if (raw.heading != null && !isNaN(raw.heading) && raw.speed > 0.8) h = raw.heading;
+  else if (headFrom && Planner.dist(headFrom.lat, headFrom.lon, p.lat, p.lon) > 8 && (raw.speed == null || raw.speed > 0.8)) {
+    const K = Math.cos(p.lat * Math.PI / 180);
+    h = (Math.atan2((p.lon - headFrom.lon) * K, p.lat - headFrom.lat) * 180 / Math.PI + 360) % 360;
+  }
+  if (!headFrom || Planner.dist(headFrom.lat, headFrom.lon, p.lat, p.lon) > 8) headFrom = { lat: p.lat, lon: p.lon };
+  if (raw.speed != null && raw.speed < 0.5) h = null;      // standing still
+  const el = me.dot && me.dot.getElement() && me.dot.getElement().querySelector(".me-dot");
+  if (!el) return;
+  if (h === null) { if (raw.speed != null && raw.speed < 0.5) el.classList.remove("dir"); return; }
+  el.classList.add("dir");
+  el.style.transform = `rotate(${h}deg)`;
+}
+
+// the dot glides to the new position instead of jumping (about a second, like a navigator)
+let glide = null;
+function glideTo(p) {
+  const from = me.dot.getLatLng(), to = L.latLng(p.lat, p.lon), r0 = me.ring.getRadius(), t0 = performance.now(), D = 900;
+  if (glide) cancelAnimationFrame(glide);
+  const step = now => {
+    const k = Math.min(1, (now - t0) / D), e = 1 - Math.pow(1 - k, 3);
+    const ll = L.latLng(from.lat + (to.lat - from.lat) * e, from.lng + (to.lng - from.lng) * e);
+    me.dot.setLatLng(ll);
+    me.ring.setLatLng(ll).setRadius(r0 + (p.acc - r0) * e);
+    glide = k < 1 ? requestAnimationFrame(step) : null;
+  };
+  glide = requestAnimationFrame(step);
 }
 
 function waitFix(ms) {

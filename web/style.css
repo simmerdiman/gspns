@@ -424,3 +424,10 @@ body.following #map-wrap, body:not(.following) #map-wrap { bottom: calc(0px - va
 #follow-card .big { padding-right: 40px; }
 .legs-all [data-leg] { cursor: pointer; border-radius: 10px; }
 .stops .st { cursor: pointer; }
+
+/* my position: a dot, or an arrow pointing where I am moving */
+.me-mark { background: none; border: 0; }
+.me-dot { width: 26px; height: 26px; border-radius: 50%; background: #4f46e5; border: 3px solid #fff; box-shadow: 0 2px 8px #0005;
+  display: flex; align-items: center; justify-content: center; transition: transform .6s ease; }
+.me-dot svg { width: 16px; height: 16px; fill: #fff; stroke: none; opacity: 0; transition: opacity .3s; }
+.me-dot.dir svg { opacity: 1; }
