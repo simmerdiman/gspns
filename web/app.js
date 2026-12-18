@@ -351,3 +351,5 @@ async function load() {
   if (window.Follow) Follow.restore();
 }
 load().catch(e => msg("Не удалось загрузить расписание: " + e, true));
+if ("serviceWorker" in navigator && location.protocol !== "file:" && location.port !== "8766")
+  navigator.serviceWorker.register("sw.js").catch(() => {});   // offline + home-screen app

@@ -52,7 +52,7 @@ button:hover { background: #e9edf3; }
   body.following #panel { max-height: 44%; }
 }
 
-#me { position: absolute; right: 12px; bottom: 28px; z-index: 1000; width: 44px; height: 44px; border-radius: 50%;
+#me { position: absolute; right: 12px; bottom: calc(28px + env(safe-area-inset-bottom)); z-index: 1000; width: 44px; height: 44px; border-radius: 50%;
   font-size: 22px; padding: 0; background: #fff; box-shadow: 0 2px 8px #0003; }
 .sugg li.title { cursor: default; font-size: 12px; color: #6b7682; background: #f7f8fa; }
 #favs { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0 6px; }
@@ -89,3 +89,7 @@ button:hover { background: #e9edf3; }
 .legs-all .done { opacity: .5; }
 .legs-all .cur { background: #eef4ff; border-radius: 6px; }
 @media (max-width: 760px) { input, select { font-size: 16px; } }   /* iOS zooms into smaller inputs */
+
+/* home-screen app: keep content clear of the notch and home indicator */
+#panel { padding-top: max(14px, env(safe-area-inset-top)); }
+.leaflet-bottom { margin-bottom: env(safe-area-inset-bottom); }
