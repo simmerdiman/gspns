@@ -423,3 +423,4 @@ body.following #map-wrap, body:not(.following) #map-wrap { bottom: calc(0px - va
 #follow-card .step { padding-right: 44px; }
 #follow-card .big { padding-right: 40px; }
 .legs-all [data-leg] { cursor: pointer; border-radius: 10px; }
+.stops .st { cursor: pointer; }

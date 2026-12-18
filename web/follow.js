@@ -181,21 +181,7 @@ window.Follow = (() => {
         if (l.to !== "dest" && Planner.dist(fix.lat, fix.lon, la, lo) < 20 && next && next.type === "walk") { setLeg(st.leg + 1); return; }
       }
     }
-    // no GPS: steps follow the clock - a walk ends at its planned end, a ride a minute after the planned arrival
-    if (!fix && st.leg < legs().length - 1) {
-      const now = nowSec();
-      if ((l.type === "walk" && l.end && now > l.end + 30) || (l.type === "ride" && now > l.arr + 60)) { setLeg(st.leg + 1); return; }
-    }
-    // no GPS on the bus: move along the route by the (estimated) timetable
-    if (!fix && l.type === "ride") {
-      const P = net.pats[l.p], t = nowSec() - l.start;
-      if (t >= P.offs[l.from]) {
-        let p = l.from;
-        while (p < l.to && P.offs[p + 1] <= t) p++;
-        if (p < l.to) p += (t - P.offs[p]) / Math.max(1, P.offs[p + 1] - P.offs[p]);
-        st.prog = Math.max(st.prog, Math.min(p, l.to - 0.1));
-      }
-    }
+    // no GPS: nothing moves by the clock (buses run late) - the step stays until GPS returns or is picked by hand
     persist();
     renderCard(fix);
     redraw();
@@ -256,7 +242,7 @@ window.Follow = (() => {
           <div>${T("nextCap")}: <b>${esc(net.name[P.stops[nextIdx]])}</b></div>
           <div class="sub">${T("exitCap")}: <b>${esc(exitName)}</b> · ≈ ${mins(remain)} ${T("min")} (~${fmt(l.arr)} ${T("byTT")})</div>`;
       }
-      list = stopsAhead(l).map(s => `<div class="st ${s.passed ? "passed" : ""} ${s.i === l.to ? "exit" : ""} ${s.i === l.from ? "board" : ""}">
+      list = stopsAhead(l).map(s => `<div data-stop="${s.i}" class="st ${s.passed ? "passed" : ""} ${s.i === l.to ? "exit" : ""} ${s.i === l.from ? "board" : ""}">
           <span class="t">${s.i === l.from && l.from === 0 ? "" : "~"}${fmt(s.t)}</span><span class="n">${esc(s.name)}</span></div>`).join("");
     }
     card.innerHTML = `<button type="button" class="card-x" aria-label="${T("finish")}"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button><div class="step">${step} · ${T("arriveAt", { t: fmt(st.j.arrive) })}</div>${html}<div class="gps ${fix ? "" : "warn"}">${gps}</div>`;
@@ -264,8 +250,8 @@ window.Follow = (() => {
     if (list) {
       // stops of the ride with a rail on the left and a marker that slides along it with the bus
       let wrap = box.querySelector(".stops");
-      if (!wrap || wrap.dataset.leg !== String(st.leg)) {
-        box.innerHTML = `<div class="stops" data-leg="${st.leg}"><div class="rail"><i></i></div><div class="mark"><svg viewBox="0 0 24 24"><path d="M7 10l5 5 5-5"/></svg></div><div class="rows"></div></div>`;
+      if (!wrap || wrap.dataset.forLeg !== String(st.leg)) {
+        box.innerHTML = `<div class="stops" data-for-leg="${st.leg}"><div class="rail"><i></i></div><div class="mark"><svg viewBox="0 0 24 24"><path d="M7 10l5 5 5-5"/></svg></div><div class="rows"></div></div>`;
         wrap = box.querySelector(".stops");
       }
       const rows = wrap.querySelector(".rows");
@@ -309,8 +295,15 @@ window.Follow = (() => {
   // the card's (x) ends the trip; a step in the sheet's step list can be chosen by hand if GPS got it wrong
   $("follow-card").addEventListener("click", e => { if (e.target.closest(".card-x")) stop(); });
   $("follow-legs").addEventListener("click", e => {
+    if (!st) return;
     const row = e.target.closest("[data-leg]");
-    if (row && st) setLeg(+row.dataset.leg);
+    if (row) { setLeg(+row.dataset.leg); return; }
+    const stopRow = e.target.closest("[data-stop]");          // "I am here": put the marker on this stop
+    if (stopRow && cur().type === "ride") {
+      const i = +stopRow.dataset.stop, l = cur();
+      if (i >= l.to) { setLeg(st.leg + 1); return; }
+      st.prog = i; persist(); update();
+    }
   });
   const sheetH = () => document.documentElement.style.setProperty("--sheet-h", $("follow-sheet").offsetHeight + "px");
   $("follow-legs").addEventListener("transitionend", sheetH);       // the sheet animates: measure when it has settled

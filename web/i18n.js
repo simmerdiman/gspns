@@ -83,7 +83,7 @@ window.I18N = (() => {
     dayP: ["праздник", "praznik", "holiday"],
     // follow mode
     gpsInfo: ["GPS ±{a} м · {s} с назад", "GPS ±{a} m · pre {s} s", "GPS ±{a} m · {s} s ago"],
-    noGps: ["нет свежего GPS — показываю по расписанию", "nema svežeg GPS-a — prikazujem po redu vožnje", "no fresh GPS — showing by timetable"],
+    noGps: ["нет GPS — нажмите в списке внизу, где вы сейчас", "nema GPS-a — u listi ispod dodirnite gde ste sada", "no GPS — tap in the list below where you are now"],
     stepOf: ["Шаг {i} из {n}", "Korak {i} od {n}", "Step {i} of {n}"],
     arriveAt: ["приезд ~{t}", "dolazak ~{t}", "arrive ~{t}"],
     arrived: ["Вы на месте 🎉", "Stigli ste 🎉", "You have arrived 🎉"],
