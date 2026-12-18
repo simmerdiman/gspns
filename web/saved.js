@@ -129,5 +129,5 @@ window.Saved = (() => {
   renderHistory();
   updateStar();
   I18N.onChange(() => { renderFavs(); renderHistory(); updateStar(); });
-  return { remember, suggest, updateStar };
+  return { remember, suggest, updateStar, closeHist: () => histOpen && setHist(false) };
 })();

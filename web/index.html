@@ -35,6 +35,10 @@
 <div id="install" hidden></div>
 <div id="panel">
   <div id="plan-view">
+    <div id="res-head">
+      <button type="button" id="res-back" class="iconbtn"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <div class="rh-text"><b id="rh-route"></b><small id="rh-when"></small></div>
+    </div>
     <form id="form" autocomplete="off">
       <div class="field">
         <label for="from" data-i18n="from">Откуда</label>
@@ -82,14 +86,16 @@
 <div id="map-wrap">
   <div id="map"></div>
   <button type="button" id="me" data-i18n-title="whereAmI"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="2.4" class="dot"/><path d="M12 2v3.5M12 18.5V22M2 12h3.5M18.5 12H22"/></svg></button>
-  <div id="hist-sheet" class="sheet" hidden><div id="history"></div></div>
-  <nav id="dock">
+  <div id="route-top"><button type="button" id="route-back" class="iconbtn"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><div id="route-sum"></div></div>
+  <div id="route-sheet"><div class="grip"></div><div id="route-legs"></div><button type="button" class="go-btn" id="route-go"></button></div>
+</div>
+<div id="hist-sheet" class="sheet" hidden><div id="history"></div></div>
+<nav id="dock">
     <button type="button" id="d-hist"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg><span data-i18n="history">История</span></button>
-    <button type="button" id="d-me"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="2.4" class="dot"/><path d="M12 2v3.5M12 18.5V22M2 12h3.5M18.5 12H22"/></svg><span data-i18n="whereAmI">Где я</span></button>
+    <button type="button" id="d-me"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="2.4" class="dot"/><path d="M12 2v3.5M12 18.5V22M2 12h3.5M18.5 12H22"/></svg><span data-i18n="fromHere">Отсюда</span></button>
     <button type="button" id="lang"><b class="ic">RU</b><span data-i18n="langShort">Язык</span></button>
     <button type="button" id="theme"><i class="ic"></i><span data-i18n="themeShort">Тема</span></button>
   </nav>
-</div>
 <script src="vendor/leaflet.js?v=__V__"></script>
 <script src="raptor.js?v=__V__"></script>
 <script src="geocode.js?v=__V__"></script>

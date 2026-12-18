@@ -94,6 +94,7 @@ window.Follow = (() => {
     map.invalidateSize();
     drawPins();
     if (lastPlan) render(); else routeLayer.clearLayers();
+    if (phone()) View.set(lastPlan ? "results" : "search");
   }
 
   function persist() {

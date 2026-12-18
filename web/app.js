@@ -189,7 +189,11 @@ function useGps() {
 }
 
 $("gps").onclick = () => { useGps(); if (place.to) search(); };
-$("d-me").onclick = () => $("me").click();
+$("d-me").onclick = () => {          // "from here": start at my location (and show it on the map where there is one)
+  useGps();
+  if (!phone()) $("me").click();
+  if (place.to) search();
+};
 $("me").onclick = () => {
   startWatch();
   if (window.Follow && Follow.active()) Follow.recenter();
@@ -343,6 +347,7 @@ async function search(silent = false) {
   planMsg();
   if (!silent) {
     if (window.Saved) Saved.remember(from, to);
+    if (phone() && (plan.journeys.length || plan.walk.sec <= 45 * 60)) View.set("results");
     fitAll();
   }
   if (!plan._walked && window.Walk) Walk.load().then(() => {      // first search: street network still loading
@@ -435,7 +440,10 @@ function render() {
       ${leave > 0 && leave < 3600 && $("when-mode").value === "now" ? `<span class="leave">${T("inMin", { m: mins(leave) })}</span>` : ""}</div>
       <div class="legs">${j.legs.map(l => legHtml(l)).join("")}
         <button type="button" class="go-btn">${T("go")}</button></div>`;
-    div.onclick = () => { if (selected !== idx) { selected = idx; render(); fitAll(); } };
+    div.onclick = () => {
+      if (phone()) { selected = idx; render(); View.set("route"); return; }
+      if (selected !== idx) { selected = idx; render(); fitAll(); }
+    };
     div.querySelector(".go-btn").onclick = ev => { ev.stopPropagation(); Follow.start(j, lastPlan); };
     box.append(div);
   });
@@ -444,28 +452,82 @@ function render() {
     div.className = "opt walk-opt" + (selected < 0 ? " sel" : "");
     div.innerHTML = `<div class="top"><span class="times">🚶 ${T("onFoot")}</span><span class="dur">${mins(walk.sec)} ${T("min")}</span></div>
       <div class="chips">${walk.real ? fmtDist(walk.m) : T("walkNote", { km: (walk.m / 1000).toFixed(1) })}</div>`;
-    div.onclick = () => { if (selected !== -1) { selected = -1; render(); fitAll(); } };
+    div.onclick = () => {
+      if (phone()) { selected = -1; render(); View.set("route"); return; }
+      if (selected !== -1) { selected = -1; render(); fitAll(); }
+    };
     box.append(div);
   }
   if (selected < 0 && walk.sec > 45 * 60) selected = 0;
-  drawJourney(selected < 0 ? { legs: [{ type: "walk", from: "orig", to: "dest", path: walk.path }] } : journeys[selected]);
+  drawJourney(currentJourney());
+  renderHead();
+  renderRoute();
 }
+const currentJourney = () => !lastPlan ? null : selected < 0
+  ? { legs: [{ type: "walk", from: "orig", to: "dest", path: lastPlan.walk.path, start: lastPlan.t0, sec: lastPlan.walk.sec, m: lastPlan.walk.m, realM: lastPlan.walk.real ? lastPlan.walk.m : undefined }],
+      depart: lastPlan.t0, arrive: lastPlan.t0 + lastPlan.walk.sec, walkOnly: true }
+  : lastPlan.journeys[selected];
+
+// ---------------------------------------------------------------- phone screens: search -> options -> route on the map (-> follow)
+const View = {
+  cur: "search",
+  set(v) {
+    this.cur = v;
+    document.body.classList.remove("v-search", "v-results", "v-route");
+    document.body.classList.add("v-" + v);
+    if (v !== "search") { hideSugg("from"); hideSugg("to"); }
+    if (window.Saved) Saved.closeHist && Saved.closeHist();
+    renderRoute();
+    setTimeout(() => { map.invalidateSize(); if (v === "route") fitAll(); }, 30);
+  },
+};
+document.body.classList.add("v-search");
+$("res-back").onclick = () => View.set("search");
+$("route-back").onclick = () => View.set("results");
+
+function renderHead() {
+  if (!lastPlan) return;
+  $("rh-route").textContent = `${placeName(lastPlan.from)} → ${placeName(lastPlan.to)}`;
+  $("rh-when").textContent = $("when-mode").value === "now" ? T("now") : `${T("depAt")} ${$("when").value.replace("T", " ")}`;
+}
+
+function renderRoute() {
+  const j = currentJourney();
+  if (!j) return;
+  const rides = j.legs.filter(l => l.type === "ride");
+  const tr = rides.length - 1;
+  $("route-sum").innerHTML = j.walkOnly
+    ? `<div class="rs-times">🚶 ${T("onFoot")} · ${mins(j.legs[0].sec)} ${T("min")}</div><div class="rs-sub">${fmtDist(j.legs[0].realM ?? j.legs[0].m)}</div>`
+    : `<div class="rs-times">${fmt(j.depart)} → ${fmt(j.arrive)} <span>${mins(j.arrive - j.depart)} ${T("min")}</span></div>
+       <div class="rs-sub">${rides.map(l => lineChip(net.pats[l.p].line)).join(" › ")} · ${tr ? `${tr} ${I18N.plural(tr, "transfers")}` : T("direct")}</div>`;
+  $("route-legs").innerHTML = j.walkOnly ? "" : j.legs.map(l => legHtml(l)).join("");
+  $("route-go").hidden = !!j.walkOnly;
+  $("route-go").textContent = T("go");
+  requestAnimationFrame(() => {
+    document.documentElement.style.setProperty("--route-h", $("route-sheet").offsetHeight + "px");
+  });
+}
+$("route-go").onclick = () => { const j = currentJourney(); if (j && !j.walkOnly) Follow.start(j, lastPlan); };
 
 const lineChip = line => `<span class="chip" style="background:${lineColor(line)}">${esc(line)}</span>`;
 
+// compact legs: a walk is one short line, a ride is one line with boarding and exit times
 function legHtml(l, plan) {
   if (l.type === "walk") {
-    const to = l.to === "dest" ? T("toDestLeg") : T("toStopLeg", { s: esc(stopName(l.to, plan)) });
-    return `<div class="leg"><span class="t">${fmt(l.start)}</span><span class="d">🚶 ${mins(l.sec)} ${T("min")} ${to}
-      <small>(${fmtDist(l.realM ?? l.m * 1.3)})</small></span></div>`;
+    return `<div class="leg walk"><span class="t">${fmt(l.start)}</span><span class="d">🚶 ${mins(l.sec)} ${T("min")} · ${fmtDist(l.realM ?? l.m * 1.3)}${l.to === "dest" ? ` · ${T("toDestLeg")}` : ""}</span></div>`;
   }
   const P = net.pats[l.p];
   const exact = l.from === 0;
   const head = P.head.split(" - ").at(-1);
-  return `<div class="leg"><span class="t ${exact ? "" : "approx"}">${exact ? "" : "~"}${fmt(l.dep)}</span>
-    <span class="d">${lineChip(P.line)} <b>${esc(net.name[P.stops[l.from]])}</b> → ${esc(head)}<br>
-    <small>${exact ? T("fromTerm") : T("termAt", { t: fmt(l.start) })}, ${T("stopsN", { n: l.to - l.from })}</small></span></div>
-    <div class="leg"><span class="t approx">~${fmt(l.arr)}</span><span class="d">${T("exitAt")}: <b>${esc(net.name[P.stops[l.to]])}</b></span></div>`;
+  return `<div class="leg ride"><span class="t"><span class="${exact ? "" : "approx"}">${exact ? "" : "~"}${fmt(l.dep)}</span><span class="approx">~${fmt(l.arr)}</span></span>
+    <span class="d">${lineChip(P.line)} ${esc(net.name[P.stops[l.from]])} → <b>${esc(net.name[P.stops[l.to]])}</b>
+    <small>${T("dirTo", { h: esc(head) })} · ${T("stopsN", { n: l.to - l.from })}</small></span></div>`;
+}
+
+// GSP writes names in capitals: "BULEVAR OSLOBOĐENJA" -> "Bulevar Oslobođenja" (shorter, easier to read)
+function niceName(s) {
+  return s.toLocaleLowerCase("sr-Latn").replace(/(^|[\s\-(.\/"„])(\p{L})/gu, (m, a, c) => a + c.toLocaleUpperCase("sr-Latn"))
+    .replace(/\b(i{1,3}|iv|v|vi{1,3}|ix|x)\b/gi, m => m.toUpperCase()).replace(/\b(Nis|Ns|Gsp|Jgsp)\b/g, m => m.toUpperCase());
 }
 
 // polyline of a pattern between two stop indexes
@@ -521,8 +583,13 @@ function fitAll() {
   const b = L.latLngBounds([]);
   routeLayer.eachLayer(l => l.getBounds ? b.extend(l.getBounds()) : l.getLatLng && b.extend(l.getLatLng()));
   pinLayer.eachLayer(l => b.extend(l.getLatLng()));
-  const dock = document.body.classList.contains("following") ? 0 : $("dock").offsetHeight;
-  if (b.isValid()) map.fitBounds(b, { paddingTopLeft: [30, panelH() + 30], paddingBottomRight: [30, dock + 30], maxZoom: 16 });
+  const cls = document.body.classList;
+  let top = panelH() + 30, bottom = (cls.contains("following") ? 0 : $("dock").offsetHeight) + 30;
+  if (phone() && cls.contains("v-route") && !cls.contains("following")) {
+    top = $("route-top").getBoundingClientRect().bottom + 24;
+    bottom = $("route-sheet").offsetHeight + 24;
+  }
+  if (b.isValid()) map.fitBounds(b, { paddingTopLeft: [30, top], paddingBottomRight: [30, bottom], maxZoom: 16 });
 }
 
 // ---------------------------------------------------------------- footer + language / theme changes
@@ -554,6 +621,8 @@ async function load() {
     location.port === "8766" ? fetch("/api/status").then(r => r.json()).catch(() => ({})) : {},   // local server only
   ]);
   net = new Planner.Network(data);
+  net.name = net.name.map(niceName);
+  for (const P of net.pats) P.head = niceName(P.head);
   netData = data;
   status = st;
   renderFoot();
