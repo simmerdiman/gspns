@@ -7,7 +7,7 @@ window.Saved = (() => {
   const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private mode */ } };
   const same = (a, b) => a && b && !a.gps && !b.gps && Planner.dist(a.lat, a.lon, b.lat, b.lon) < 30;
   const slim = p => p.gps ? { gps: true, name: "" } : { name: p.name, lat: +p.lat.toFixed(6), lon: +p.lon.toFixed(6) };
-  let editing = false;
+  let editing = false, histOpen = false;
 
   function favs() { return load(K_FAV); }
 
@@ -43,11 +43,20 @@ window.Saved = (() => {
 
   function renderFavs() {
     const list = favs(), box = $("favs");
+    box.innerHTML = "";
+    if (load(K_TRIPS).length) {            // history: a small button, the list opens only on demand
+      const h = document.createElement("button");
+      h.type = "button";
+      h.className = "fav edit hist-btn" + (histOpen ? " on" : "");
+      h.textContent = "🕘";
+      h.title = T("history");
+      h.onclick = () => { histOpen = !histOpen; renderFavs(); renderHistory(); };
+      box.append(h);
+    }
     if (!list.length) {
-      box.innerHTML = `<div class="hint">${T("favHint")}</div>`;
+      box.insertAdjacentHTML("beforeend", `<div class="hint">${T("favHint")}</div>`);
       return;
     }
-    box.innerHTML = "";
     list.forEach((f, i) => {
       const b = document.createElement("button");
       b.type = "button";
@@ -79,12 +88,14 @@ window.Saved = (() => {
     const trips = load(K_TRIPS).filter(t => !(key(t.from) === key(from) && key(t.to) === key(to)));
     trips.unshift({ from: slim(from), to: slim(to), t: Date.now() });
     save(K_TRIPS, trips.slice(0, 12));
+    histOpen = false;
+    renderFavs();
     renderHistory();
   }
 
   function renderHistory() {
     const trips = load(K_TRIPS), box = $("history");
-    if (!trips.length) { box.innerHTML = ""; return; }
+    if (!trips.length || !histOpen) { box.innerHTML = ""; return; }
     box.innerHTML = `<div class="hist-title">${T("history")} <button type="button" class="link" id="hist-clear">${T("clear")}</button></div>`;
     for (const t of trips) {
       const d = document.createElement("div");
@@ -92,6 +103,7 @@ window.Saved = (() => {
       const when = new Date(t.t).toLocaleString(I18N.locale, { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
       d.innerHTML = `<span>${esc(placeName(t.from))} → <b>${esc(placeName(t.to))}</b></span><small>${when}</small>`;
       d.onclick = () => {
+        histOpen = false; renderFavs(); renderHistory();
         if (t.from.gps) useGps(); else setPlace("from", { ...t.from });
         setPlace("to", { ...t.to });
         search();
@@ -100,7 +112,7 @@ window.Saved = (() => {
     }
     $("hist-clear").onclick = ev => {
       ev.stopPropagation();
-      if (confirm(T("clearConfirm"))) { save(K_TRIPS, []); save(K_PLACES, []); renderHistory(); }
+      if (confirm(T("clearConfirm"))) { save(K_TRIPS, []); save(K_PLACES, []); histOpen = false; renderFavs(); renderHistory(); }
     };
   }
 

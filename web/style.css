@@ -229,3 +229,19 @@ body.following #follow-sheet { display: block; position: fixed; left: 0; right: 
 #sheet-toggle .grip { width: 38px; height: 5px; border-radius: 3px; background: var(--border-strong); }
 body.following #follow-legs { display: none; box-shadow: none; border-radius: 0; max-height: 42vh; overflow-y: auto; overscroll-behavior: contain; padding: 0 12px 12px; }
 #follow-sheet.open #follow-legs { display: block; }
+
+/* compact main screen: the map gets more room */
+.field label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }   /* names are in the placeholders */
+#form { padding: 10px; }
+.field { margin-bottom: 8px; }
+#from { box-shadow: inset 4px 0 0 #22c55e; }      /* green = start */
+#to { box-shadow: inset 4px 0 0 #ef4444; }        /* red = destination */
+#from:focus, #to:focus { box-shadow: 0 0 0 3px #4f46e530; }
+#favs { margin-top: 8px; }
+.hist-btn.on { background: var(--accent-soft); border-color: var(--accent); }
+#history { margin-top: 8px; }
+#msg { margin: 8px 2px; font-size: 13px; }
+#msg:empty { margin: 0; }
+@media (max-width: 760px) {
+  #panel { max-height: 47%; padding-left: 12px; padding-right: 12px; }
+}
