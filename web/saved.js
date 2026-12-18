@@ -54,7 +54,6 @@ window.Saved = (() => {
       b.onclick = () => {
         if (editing) { removeFav(i); return; }
         setPlace("to", { name: f.label === f.name ? f.name : `${f.label} (${f.name})`, lat: f.lat, lon: f.lon });
-        search();
       };
       box.append(b);
     });

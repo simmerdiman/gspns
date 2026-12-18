@@ -188,11 +188,10 @@ function useGps() {
   setPlace("from", { name: T("myLoc"), gps: true, lat: me.pos ? me.pos.lat : 0, lon: me.pos ? me.pos.lon : 0 });
 }
 
-$("gps").onclick = () => { useGps(); if (place.to) search(); };
+$("gps").onclick = () => useGps();
 $("d-me").onclick = () => {          // "from here": start at my location (and show it on the map where there is one)
   useGps();
   if (!phone()) $("me").click();
-  if (place.to) search();
 };
 $("me").onclick = () => {
   startWatch();
@@ -246,7 +245,6 @@ function showSugg(which, list) {
       msg("");
       hideSugg(which);
       $(which).blur();
-      if (place.from && place.to) search();
     });
     ul.append(li);
   }
@@ -282,14 +280,8 @@ for (const which of ["from", "to"]) {
     if (e.key !== "Enter") return;
     e.preventDefault();
     if (ul.style.display === "block" && ul.querySelector("li:not(.title)")) ul.querySelector("li:not(.title)").click();
-    else { hideSugg(which); inp.blur(); }
+    else { hideSugg(which); inp.blur(); search(); }
   });
-  // no "Search" button: a typed address that was not picked from the list is looked up when the field is left
-  inp.addEventListener("blur", () => setTimeout(() => {
-    if (place[which] || !inp.value.trim() || document.activeElement === inp) return;
-    const other = which === "from" ? "to" : "from";
-    if (place[other] || $(other).value.trim() || which === "to") search();
-  }, 250));
 }
 // a tap anywhere outside a field and its list closes the list
 document.addEventListener("pointerdown", e => {
@@ -303,7 +295,6 @@ $("swap").onclick = () => {
   place.from = b; place.to = a; $("from").value = vb; $("to").value = va;
   drawPins();
   if (window.Saved) Saved.updateStar();
-  if (place.from && place.to) search();
 };
 
 $("when-mode").onchange = () => {
@@ -313,11 +304,9 @@ $("when-mode").onchange = () => {
     const d = new Date(Date.now() - new Date().getTimezoneOffset() * 60000);
     $("when").value = d.toISOString().slice(0, 16);
   }
-  if (place.from && place.to) search();
 };
-$("when").onchange = () => { if (place.from && place.to) search(); };
 
-$("form").onsubmit = ev => { ev.preventDefault(); hideSugg("from"); hideSugg("to"); document.activeElement.blur(); };
+$("form").onsubmit = ev => { ev.preventDefault(); hideSugg("from"); hideSugg("to"); document.activeElement.blur(); search(); };
 
 // ---------------------------------------------------------------- search
 // silent = automatic refresh: same places, new "now", keep the selected option and the map view.

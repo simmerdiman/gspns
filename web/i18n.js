@@ -10,6 +10,7 @@ window.I18N = (() => {
   const D = {
     title: ["Автобусы Нови-Сада", "Autobusi Novog Sada", "Novi Sad Buses"],
     short: ["Автобусы НС", "Autobusi NS", "NS Buses"],
+    heroTitle: ["Куда едем?", "Kuda idemo?", "Where to?"],
     from: ["Откуда", "Odakle", "From"],
     to: ["Куда", "Kuda", "To"],
     fromPh: ["Откуда: адрес, место, остановка", "Odakle: adresa, mesto, stajalište", "From: address, place, stop"],
