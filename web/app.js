@@ -677,11 +677,11 @@ let netData = null;
 function renderFoot() {
   if (!netData) return;
   const built = new Date(netData.built * 1000).toLocaleString(I18N.locale, { dateStyle: "short", timeStyle: "short" });
-  $("foot").innerHTML = `<b>${T("unofficial")}</b><br>
+  $("foot").innerHTML = `<details><summary>${T("aboutShort")}</summary><b>${T("unofficial")}</b><br>
     ${T("footData", { link: '<a href="http://www.gspns.co.rs/red-voznje/gradski" target="_blank" rel="noopener">gspns.co.rs</a>', from: netData.calendars.map(c => fmtDate(c.from)).join(", "), built })}
     ${T("footApprox", { a: `<span class="approx">${T("approxWord")}</span>` })}
     ${status && status.error ? `<br><b class="err">${esc(T("updFail", { e: status.error }))}</b>` : ""}
-    <br>${T("footOsm")}`;
+    <br>${T("footOsm")}</details>`;
 }
 I18N.onChange(() => {
   if (place.from && place.from.gps) $("from").value = T("myLoc");

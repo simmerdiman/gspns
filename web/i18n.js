@@ -74,6 +74,7 @@ window.I18N = (() => {
     footData: ["Расписание: официальный сайт {link} (действует с {from}), обновлено {built}.", "Red vožnje: zvanični sajt {link} (važi od {from}), osveženo {built}.", "Timetable: official site {link} (valid from {from}), updated {built}."],
     footApprox: ["GSP публикует время только с конечных; {a} на других остановках рассчитано по расстоянию.", "GSP objavljuje samo polaske sa okretnica; {a} na ostalim stajalištima je procena po udaljenosti.", "GSP publishes departures from the terminus only; {a} at other stops is estimated from distance."],
     approxWord: ["~время", "~vreme", "~time"],
+    aboutShort: ["Неофициальное приложение · подробнее", "Nezvanična aplikacija · više", "Unofficial app · more"],
     unofficial: ["Неофициальное приложение, не связано с ЈГСП «Нови-Сад».", "Nezvanična aplikacija, nije povezana sa JGSP „Novi Sad“.", "Unofficial app, not affiliated with JGSP Novi Sad."],
     footOsm: ["Адреса и карта: © участники OpenStreetMap, OpenFreeMap.", "Adrese i mapa: © OpenStreetMap saradnici, OpenFreeMap.", "Addresses and map: © OpenStreetMap contributors, OpenFreeMap."],
     updFail: ["Последнее обновление не удалось: {e}", "Poslednje osvežavanje nije uspelo: {e}", "The last update failed: {e}"],
