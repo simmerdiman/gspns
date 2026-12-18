@@ -16,12 +16,12 @@
   // iPhone home-screen app + translucent status bar: innerHeight is shorter than the screen by the status bar.
   // --gap = that difference, used by everything pinned to the bottom (see style.css)
   function measureGap() {
-    const probe = document.createElement("div");
-    probe.style.cssText = "position:fixed;top:0;left:0;width:1px;height:100vh;visibility:hidden;pointer-events:none";
-    document.body.append(probe);
-    const gap = navigator.standalone === true ? Math.max(0, Math.round(probe.offsetHeight - window.innerHeight)) : 0;   // only the iOS home-screen app
-    probe.remove();
-    document.documentElement.style.setProperty("--gap", (gap < 120 ? gap : 0) + "px");
+    let gap = 0;
+    if (navigator.standalone === true) {
+      const screenH = matchMedia("(orientation: landscape)").matches ? Math.min(screen.width, screen.height) : Math.max(screen.width, screen.height);
+      gap = Math.round(screenH - window.innerHeight);
+    }
+    document.documentElement.style.setProperty("--gap", (gap > 0 && gap <= 60 ? gap : 0) + "px");
   }
   document.addEventListener("DOMContentLoaded", measureGap);
   window.addEventListener("resize", measureGap);
