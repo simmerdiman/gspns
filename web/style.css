@@ -318,3 +318,4 @@ body.following #map-wrap, body:not(.following) #map-wrap { bottom: calc(0px - va
 .stops .st.passed .t { color: var(--faint); }
 .stops .st.exit, .stops .st.board { font-weight: 700; }
 .stops .st.exit::before { width: 14px; height: 14px; margin-top: -7px; left: -24px; background: #ef4444; border-color: #ef4444; }
+.credits .dbg { display: none; } .credits.open .dbg { display: block; position: absolute; bottom: 30px; left: 0; white-space: nowrap; font-size: 10px; background: var(--surface); color: var(--text); padding: 2px 6px; border-radius: 6px; }
