@@ -31,6 +31,8 @@ window.I18N = (() => {
     themeDark: ["☾ Тёмная", "☾ Tamna", "☾ Dark"],
     themeAutoTip: ["Тёмная после заката ({set}), светлая с восхода ({rise})", "Tamna posle zalaska ({set}), svetla od izlaska ({rise})", "Dark after sunset ({set}), light from sunrise ({rise})"],
     themeTip: ["Тема оформления", "Tema", "Theme"],
+    mapBtn: ["Карта", "Mapa", "Map"],
+    pickHint: ["Нажмите на карту, чтобы выбрать «Откуда» или «Куда»", "Dodirnite mapu da izaberete „Odakle“ ili „Kuda“", "Tap the map to choose From or To"],
     langShort: ["Язык", "Jezik", "Language"],
     themeShort: ["Тема", "Tema", "Theme"],
     histEmpty: ["Здесь появятся ваши поездки", "Ovde će se pojaviti vaše vožnje", "Your trips will appear here"],

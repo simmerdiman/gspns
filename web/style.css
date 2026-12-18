@@ -394,3 +394,22 @@ body.following #map-wrap, body:not(.following) #map-wrap { bottom: calc(0px - va
   body.v-search #foot { margin-top: auto; padding-top: 24px; text-align: center; font-size: 11px; line-height: 1.5; }
   body.v-results #go, body.v-results #hero { display: none; }
 }
+
+/* map screen for choosing the points (phone) */
+#pick-top, #pick-bottom { display: none; }
+@media (max-width: 760px) {
+  body.v-pick:not(.following) #panel, body.v-pick #dock, body.v-pick #hist-sheet { display: none; }
+  body.v-pick #pick-top { display: flex; align-items: center; gap: 10px; position: fixed; z-index: 1300; top: calc(env(safe-area-inset-top) + 8px);
+    left: 10px; right: 10px; padding: 10px 14px 10px 10px; border-radius: 18px; background: var(--surface); box-shadow: var(--shadow); font-size: 14px; font-weight: 600; }
+  body.v-pick #pick-bottom { display: block; position: fixed; z-index: 1300; left: 0; right: 0; bottom: calc(0px - var(--gap, 0px));
+    padding: 12px 14px calc(12px + env(safe-area-inset-bottom)); background: var(--surface); border-radius: 22px 22px 0 0; box-shadow: 0 -8px 28px #0003; }
+  #pick-places .pp { display: flex; align-items: center; gap: 10px; padding: 5px 2px; font-size: 15px; }
+  #pick-places .pp i { flex: 0 0 12px; height: 12px; border-radius: 50%; }
+  #pick-places em { color: var(--faint); font-style: normal; }
+  #pick-go { display: block; width: 100%; margin-top: 8px; padding: 13px; border: 0; border-radius: 14px; background: var(--grad); color: #fff; font-size: 17px; font-weight: 700; }
+  #pick-go:disabled { opacity: .45; }
+  body.v-pick .leaflet-top { top: calc(env(safe-area-inset-top) + 70px); }
+  body.v-pick .leaflet-bottom { margin-bottom: 150px; }
+  body.v-pick #me { display: flex; align-items: center; justify-content: center; position: absolute; right: 12px; z-index: 1000; bottom: 170px;
+    width: 48px; height: 48px; padding: 0; border: 0; border-radius: 50%; background: var(--surface); color: var(--accent); box-shadow: var(--shadow); }
+}

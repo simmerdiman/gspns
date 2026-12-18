@@ -114,6 +114,7 @@ function drawPins() {
 
 map.on("click", e => {
   if (window.Follow && Follow.active()) return;
+  if (phone() && View.cur !== "pick") return;          // on a phone points are chosen only in the map screen
   const { lat, lng } = e.latlng;
   const div = document.createElement("div");
   div.className = "map-pick";
@@ -125,7 +126,6 @@ map.on("click", e => {
     map.closePopup(pop);
     setPlace(which, { name: `${lat.toFixed(5)}, ${lng.toFixed(5)}`, lat, lon: lng });
     reverseName(which);
-    if (place.from && place.to) search();
   };
   b1.onclick = () => pick("from");
   b2.onclick = () => pick("to");
@@ -135,7 +135,7 @@ async function reverseName(which) {
   const p = place[which];
   try {
     const name = await Geo.reverse(p.lat, p.lon);
-    if (place[which] === p && name) { p.name = name; $(which).value = name; drawPins(); }
+    if (place[which] === p && name) { p.name = name; $(which).value = name; drawPins(); renderPick(); }
   } catch { /* keep coordinates */ }
 }
 
@@ -189,10 +189,17 @@ function useGps() {
 }
 
 $("gps").onclick = () => useGps();
-$("d-me").onclick = () => {          // "from here": start at my location (and show it on the map where there is one)
-  useGps();
-  if (!phone()) $("me").click();
+$("d-map").onclick = () => {        // choose the points on the map
+  if (!phone()) { fitAll(); return; }
+  View.set("pick");
 };
+$("pick-back").onclick = () => View.set("search");
+$("pick-go").onclick = () => search();
+function renderPick() {
+  const row = (c, p, k) => `<div class="pp"><i style="background:${c}"></i><span>${p ? esc(placeName(p)) : `<em>${T(k)}</em>`}</span></div>`;
+  $("pick-places").innerHTML = row("#22c55e", place.from, "from") + row("#ef4444", place.to, "to");
+  $("pick-go").disabled = !(place.from && place.to);
+}
 $("me").onclick = () => {
   startWatch();
   if (window.Follow && Follow.active()) Follow.recenter();
@@ -206,6 +213,7 @@ function setPlace(which, p) {
   $(which).value = placeName(p);
   hideSugg(which);
   drawPins();
+  renderPick();
   if (which === "to" && window.Saved) Saved.updateStar();
 }
 function hideSugg(which) { $(which + "-sugg").style.display = "none"; }
@@ -462,12 +470,21 @@ const View = {
   cur: "search",
   set(v) {
     this.cur = v;
-    document.body.classList.remove("v-search", "v-results", "v-route");
+    document.body.classList.remove("v-search", "v-results", "v-route", "v-pick");
+    if (v === "pick") { routeLayer.clearLayers(); renderPick(); }
     document.body.classList.add("v-" + v);
     if (v !== "search") { hideSugg("from"); hideSugg("to"); }
     if (window.Saved) Saved.closeHist && Saved.closeHist();
     renderRoute();
-    setTimeout(() => { map.invalidateSize(); if (v === "route") fitAll(); }, 30);
+    setTimeout(() => {
+      map.invalidateSize();
+      if (v === "route") fitAll();
+      if (v === "pick") {
+        const pins = []; pinLayer.eachLayer(l => pins.push(l.getLatLng()));
+        if (pins.length) map.fitBounds(L.latLngBounds(pins), { padding: [80, 140], maxZoom: 16 });
+        else if (me.pos) map.setView([me.pos.lat, me.pos.lon], 15);
+      }
+    }, 30);
   },
 };
 document.body.classList.add("v-search");
