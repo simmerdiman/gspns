@@ -111,5 +111,15 @@
 <script src="saved.js?v=__V__"></script>
 <script src="nav.js?v=__V__"></script>
 <script src="follow.js?v=__V__"></script>
+<script>
+// visit statistics: Cloudflare Web Analytics, no cookies, no personal data; only on the public site
+if (/\.pages\.dev$/.test(location.hostname)) {
+  const s = document.createElement("script");
+  s.type = "module";
+  s.src = "https://static.cloudflareinsights.com/beacon.min.js";
+  s.dataset.cfBeacon = '{"token": "c09ba4b7b3994120801c8038898bf743"}';
+  document.body.append(s);
+}
+</script>
 </body>
 </html>
