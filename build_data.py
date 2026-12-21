@@ -280,6 +280,26 @@ def variant_for(codes, name, mark, d):
 NSMART_STATIONS = "https://online.nsmart.rs/sr/AnnouncementForStation/getAllStations"
 
 
+def apply_run_times(patterns, stop_list):
+    """correct the distance-based times with run_times.json: ready times per direction while its stop list is
+    unchanged, otherwise the average correction for city / suburban lines."""
+    f = HERE / "run_times.json"
+    if not f.exists():
+        return
+    rt = json.loads(f.read_text(encoding="utf-8"))
+    ready = 0
+    for p in patterns:
+        known = rt["lines"].get(p["code"])
+        if known and known["stops"] == [stop_list[i][0] for i in p["stops"]]:
+            p["offs"] = known["offs"]
+            ready += 1
+            continue
+        num = re.match(r"\d+", p["line"])
+        k = rt["factor"]["city" if p["kind"] == "g" and num and int(num.group()) < 20 else "suburban"]
+        p["offs"] = [round(x * k) for x in p["offs"]]
+    print(f"run times: {ready} of {len(patterns)} directions, the rest by the average correction")
+
+
 def nsmart_ids(stop_list):
     """NSmart station id for every stop (0 = none): the official passenger app's stop list, used for live
     arrivals. Same name within 120 m, else the nearest station within 40 m. One request per build."""
@@ -388,6 +408,7 @@ def build():
         calendars.append(cal)
         print(vaziod, {d: len(v) for d, v in cal["days"].items()}, "trips")
 
+    apply_run_times(patterns, stop_list)
     data = {
         "built": int(time.time()),
         "source": BASE,

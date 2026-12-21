@@ -1,5 +1,5 @@
 // Address search inside the app: places.json (OpenStreetMap, rebuilt daily) + bus stops from network.json.
-// No external service at runtime; Nominatim is asked only when nothing is found locally.
+// No external service at runtime.
 // Input may be Serbian (Latin or Cyrillic), Russian or English: everything is folded to plain Latin
 // (č/ć -> c, š -> s, ž -> z, đ/dj -> d) before matching.
 "use strict";
@@ -152,28 +152,7 @@ const Geo = (() => {
     return res;
   }
 
-  // ---------------------------------------------------------------- Nominatim fallback (only when nothing is found)
-  let last = 0;
-  async function nominatim(q) {
-    const wait = 1100 - (Date.now() - last);
-    if (wait > 0) await new Promise(r => setTimeout(r, wait));
-    last = Date.now();
-    const p = new URLSearchParams({ q: /novi\s*sad/i.test(q) ? q : q + ", Novi Sad", format: "jsonv2", limit: 5, countrycodes: "rs",
-      viewbox: "19.60,45.42,20.10,45.12", bounded: 1, "accept-language": "sr-Latn", addressdetails: 1 });
-    const r = await fetch("https://nominatim.openstreetmap.org/search?" + p);
-    if (!r.ok) return [];
-    return (await r.json()).map(x => {
-      const a = x.address || {}, road = a.road || a.pedestrian || "", t = a.city || a.town || a.village || "";
-      const name = road && a.house_number ? `${road} ${a.house_number}` : (x.name || x.display_name.split(",")[0]);
-      return { name, full: t, lat: +x.lat, lon: +x.lon, ns: t === "Novi Sad", num: !!a.house_number };
-    });
-  }
-
-  async function geocode(q) {
-    const res = await local(q);
-    if (res.length) return res;
-    try { return await nominatim(q); } catch { return []; }
-  }
+  const geocode = q => local(q);        // own address book only: typed addresses never leave the phone
 
   // ---------------------------------------------------------------- reverse: nearest house, place or stop
   function buildGrid() {

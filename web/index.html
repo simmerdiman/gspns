@@ -49,14 +49,9 @@
         <div class="row">
           <span class="inp"><input id="from" data-i18n-ph="fromPh" enterkeyhint="next"><button type="button" class="clr" data-for="from" aria-label="clear"><svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7 7 17"/></svg></button></span>
           <button type="button" id="gps" data-i18n-title="myLoc">◎</button>
+          <button type="button" class="grip-btn" data-row="from" data-i18n-title="dragRow"><svg viewBox="0 0 24 24"><path d="M5 9h14M5 15h14"/></svg></button>
         </div>
         <ul class="sugg" id="from-sugg"></ul>
-      </div>
-      <div class="field" id="via-field">
-        <div class="row">
-          <span class="inp"><input id="via" data-i18n-ph="viaPh" enterkeyhint="next"><button type="button" class="clr" data-for="via" aria-label="clear"><svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7 7 17"/></svg></button></span>
-        </div>
-        <ul class="sugg" id="via-sugg"></ul>
       </div>
       <div class="field">
         <label for="to" data-i18n="to">Куда</label>
@@ -64,11 +59,20 @@
           <span class="inp"><input id="to" data-i18n-ph="toPh" enterkeyhint="search"><button type="button" class="clr" data-for="to" aria-label="clear"><svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7 7 17"/></svg></button></span>
           <button type="button" id="star" data-i18n-title="starAdd">☆</button>
           <button type="button" id="swap" data-i18n-title="swap">⇅</button>
+          <button type="button" class="grip-btn" data-row="to" data-i18n-title="dragRow"><svg viewBox="0 0 24 24"><path d="M5 9h14M5 15h14"/></svg></button>
         </div>
         <ul class="sugg" id="to-sugg"></ul>
       </div>
+      <div class="field" id="next-field">
+        <div class="row">
+          <span class="inp"><input id="next" data-i18n-ph="nextPh" enterkeyhint="search"><button type="button" class="clr" data-for="next" aria-label="clear"><svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7 7 17"/></svg></button></span>
+          <button type="button" id="next-star" data-i18n-title="starAdd">☆</button>
+          <button type="button" class="grip-btn" data-row="next" data-i18n-title="dragRow"><svg viewBox="0 0 24 24"><path d="M5 9h14M5 15h14"/></svg></button>
+        </div>
+        <ul class="sugg" id="next-sugg"></ul>
+      </div>
       <div class="tools">
-        <button type="button" class="tool" id="via-add"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span data-i18n="viaAdd">Заехать по пути</span></button>
+        <button type="button" class="tool" id="next-add"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span data-i18n="nextAdd">Ещё пункт</span></button>
         <span class="tool" id="when-tool"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg><span id="when-txt"></span>
           <input type="datetime-local" id="when" data-i18n-title="depAt"><button type="button" id="when-x" data-i18n-title="now"><svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7 7 17"/></svg></button></span>
         <input type="hidden" id="when-mode" value="now">

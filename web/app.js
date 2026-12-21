@@ -3,7 +3,7 @@
 const $ = id => document.getElementById(id);
 const COLORS = ["#2f6fdd", "#d9480f", "#2b8a3e", "#ae3ec9", "#c92a2a", "#1098ad", "#e67700", "#5f3dc4"];
 let net = null, status = null;
-const place = { from: null, via: null, to: null };      // {name, lat, lon, gps?}
+const place = { from: null, to: null, next: null };      // {name, lat, lon, gps?}
 let lastPlan = null, selected = 0;
 
 // ---------------------------------------------------------------- helpers
@@ -99,8 +99,9 @@ const Base = (() => {
 function drawPins() {
   pinLayer.clearLayers();
   if (place.from && !place.from.gps) L.marker([place.from.lat, place.from.lon], { icon: pinIcon("🟢") }).addTo(pinLayer).bindTooltip(`${T("from")}: ${place.from.name}`);
-  if (viaOn() && place.via) L.marker([place.via.lat, place.via.lon], { icon: pinIcon("🟠") }).addTo(pinLayer).bindTooltip(place.via.name);
-  if (place.to) L.marker([place.to.lat, place.to.lon], { icon: pinIcon("📍") }).addTo(pinLayer).bindTooltip(`${T("to")}: ${place.to.name}`);
+  const more = nextOn() && place.next;
+  if (more) L.marker([place.next.lat, place.next.lon], { icon: pinIcon("📍") }).addTo(pinLayer).bindTooltip(placeName(place.next));
+  if (place.to) L.marker([place.to.lat, place.to.lon], { icon: pinIcon(more ? "🟠" : "📍") }).addTo(pinLayer).bindTooltip(`${T("to")}: ${place.to.name}`);
 }
 
 map.on("click", e => {
@@ -267,7 +268,7 @@ $("pick-back").onclick = () => View.set("search");
 $("pick-go").onclick = () => search();
 function renderPick() {
   const row = (c, p, k) => `<div class="pp"><i style="background:${c}"></i><span>${p ? esc(placeName(p)) : `<em>${T(k)}</em>`}</span></div>`;
-  $("pick-places").innerHTML = row("#22c55e", place.from, "from") + row("#ef4444", place.to, "to");
+  $("pick-places").innerHTML = row("#22c55e", place.from, "from") + row(nextOn() ? "#f59f00" : "#ef4444", place.to, "to") + (nextOn() && place.next ? row("#ef4444", place.next, "to") : "");
   $("pick-go").disabled = !(place.from && place.to);
 }
 $("me").onclick = () => {
@@ -285,7 +286,7 @@ function setPlace(which, p) {
   hideSugg(which);
   drawPins();
   renderPick();
-  if (which === "to" && window.Saved) Saved.updateStar();
+  if (which !== "from" && window.Saved) Saved.updateStar();
 }
 function hideSugg(which) { $(which + "-sugg").style.display = "none"; }
 
@@ -298,22 +299,23 @@ document.querySelectorAll(".clr").forEach(btn => {
     place[which] = null;
     $(which).value = "";
     clrSync(which);
-    if (which === "via") { setVia(false); drawPins(); return; }
+    if (which === "next") { setNext(false); drawPins(); return; }
     drawPins();
-    if (which === "to" && window.Saved) Saved.updateStar();
+    if (which !== "from" && window.Saved) Saved.updateStar();
     $(which).focus();
     if (window.Saved) Saved.suggest(which);
   });
 });
 
-// one place on the way: an extra field between "from" and "to"
-const viaOn = () => $("form").classList.contains("has-via");
-function setVia(on, p) {
-  $("form").classList.toggle("has-via", on);
-  if (!on || p) { place.via = p || null; $("via").value = placeName(p); }
-  hideSugg("via");
+// one more place after the first destination: an extra field under "to"
+const nextOn = () => $("form").classList.contains("has-next");
+function setNext(on, p) {
+  $("form").classList.toggle("has-next", on);
+  if (!on || p) { place.next = p || null; $("next").value = placeName(p); }
+  hideSugg("next");
+  if (window.Saved) Saved.updateStar();
 }
-$("via-add").onclick = () => { setVia(true); $("via").focus(); };
+$("next-add").onclick = () => { setNext(true); $("next").focus(); };
 
 const describe = r => r.stop ? `🚏 ${T("busStop")}` : [r.near ? T("nearNum", { n: r.near }) : "", r.full].filter(Boolean).join(" · ");
 
@@ -369,12 +371,12 @@ async function liveSuggest(which) {
   } catch { /* places.json not loaded yet */ }
 }
 
-for (const which of ["from", "via", "to"]) {
+for (const which of ["from", "to", "next"]) {
   const inp = $(which), ul = $(which + "-sugg");
   inp.addEventListener("input", () => {
     place[which] = null;
     clrSync(which);
-    if (which === "to" && window.Saved) Saved.updateStar();
+    if (which !== "from" && window.Saved) Saved.updateStar();
     clearTimeout(typeTimer);
     typeTimer = setTimeout(() => liveSuggest(which), 80);
   });
@@ -391,17 +393,74 @@ for (const which of ["from", "via", "to"]) {
 }
 // a tap anywhere outside a field and its list closes the list
 document.addEventListener("pointerdown", e => {
-  for (const which of ["from", "via", "to"]) {
+  for (const which of ["from", "to", "next"]) {
     if (!e.target.closest(`#${which}, #${which}-sugg`)) hideSugg(which);
   }
 });
 
-$("swap").onclick = () => {
-  const a = place.from, b = place.to, va = $("from").value, vb = $("to").value;
-  place.from = b; place.to = a; $("from").value = vb; $("to").value = va; clrSync("from"); clrSync("to");
+function swapPlaces(x, y) {
+  [place[x], place[y]] = [place[y], place[x]];
+  [$(x).value, $(y).value] = [$(y).value, $(x).value];
+  clrSync(x); clrSync(y);
   drawPins();
   if (window.Saved) Saved.updateStar();
-};
+}
+$("swap").onclick = () => swapPlaces("from", "to");
+
+// three rows: drag a row by its handle; the others make room
+{
+  const ROWS = ["from", "to", "next"], field = w => $(w).closest(".field");
+  let drag = null;
+  function move(a, b) {
+    if (a === b) return;
+    const list = ROWS.map(w => ({ p: place[w], v: $(w).value }));
+    list.splice(b, 0, list.splice(a, 1)[0]);
+    ROWS.forEach((w, i) => { place[w] = list[i].p; $(w).value = list[i].v; clrSync(w); });
+    drawPins();
+    renderPick();
+    if (window.Saved) Saved.updateStar();
+  }
+  const end = done => {
+    if (!drag) return;
+    const { i, to } = drag;
+    drag = null;
+    $("form").classList.remove("dragging");
+    ROWS.forEach(w => { field(w).style.transform = ""; field(w).classList.remove("held"); });
+    if (done) move(i, to);
+  };
+  document.querySelectorAll(".grip-btn").forEach(g => {
+    const i = ROWS.indexOf(g.dataset.row);
+    g.addEventListener("pointerdown", e => {
+      if (drag) return;
+      e.preventDefault();
+      if (ROWS.includes(document.activeElement.id)) document.activeElement.blur();
+      ROWS.forEach(hideSugg);
+      const tops = ROWS.map(w => field(w).offsetTop);
+      drag = { i, to: i, y: e.clientY, tops, pitch: tops[1] - tops[0] };
+      g.setPointerCapture(e.pointerId);
+      $("form").classList.add("dragging");
+      field(ROWS[i]).classList.add("held");
+    });
+    g.addEventListener("pointermove", e => {
+      if (!drag || drag.i !== i) return;
+      const { tops, pitch } = drag, dy = Math.max(tops[0] - tops[i], Math.min(tops[2] - tops[i], e.clientY - drag.y));
+      drag.to = Math.max(0, Math.min(2, Math.round(i + dy / pitch)));
+      ROWS.forEach((w, k) => {
+        const shift = k === i ? dy : k > i && k <= drag.to ? -pitch : k < i && k >= drag.to ? pitch : 0;
+        field(w).style.transform = shift ? `translateY(${shift}px)` : "";
+      });
+    });
+    g.addEventListener("pointerup", () => end(true));
+    g.addEventListener("pointercancel", () => end(false));
+    g.addEventListener("keydown", e => {
+      const d = e.key === "ArrowUp" ? -1 : e.key === "ArrowDown" ? 1 : 0;
+      if (!d || i + d < 0 || i + d > 2) return;
+      e.preventDefault();
+      move(i, i + d);
+      document.querySelector(`.grip-btn[data-row="${ROWS[i + d]}"]`).focus();
+    });
+  });
+}
 
 // departure time: the phone's own picker lies invisibly over the button; empty = now
 function whenSync() {
@@ -418,7 +477,7 @@ $("when").addEventListener("change", whenSync);
 $("when").addEventListener("click", () => { try { $("when").showPicker(); } catch { /* the browser opens it itself */ } });
 $("when-x").onclick = () => { $("when").value = ""; whenSync(); };
 
-$("form").onsubmit = ev => { ev.preventDefault(); for (const w of ["from", "via", "to"]) hideSugg(w); document.activeElement.blur(); search(); };
+$("form").onsubmit = ev => { ev.preventDefault(); for (const w of ["from", "to", "next"]) hideSugg(w); document.activeElement.blur(); search(); };
 
 // ---------------------------------------------------------------- search
 // silent = automatic refresh: same places, new "now", keep the selected option and the map view.
@@ -435,28 +494,33 @@ async function search(silent = false) {
   }
   const to = place.to || (silent ? null : await geocode("to"));
   if (!to) { if (!silent && !$("to").value.trim()) msg(T("needTo"), true); return; }
-  let via = null;
-  if (viaOn()) {
-    if (!silent && !$("via").value.trim()) setVia(false);              // left empty: a normal trip
-    else if (!(via = place.via || (silent ? null : await geocode("via")))) return;
+  let next = null;
+  if (nextOn()) {
+    if (!silent && !$("next").value.trim()) setNext(false);             // left empty: a normal trip
+    else if (!(next = place.next || (silent ? null : await geocode("next")))) return;
   }
-  const target = via || to;
+  for (const p of [to, next]) {                                         // "my location" moved to the end
+    if (!p || !p.gps) continue;
+    const fix = await waitFix(silent ? 1 : 12000);
+    if (!fix) { if (!silent) msg(T("noFix"), true); return; }
+    p.lat = fix.lat; p.lon = fix.lon;
+  }
   const when = $("when-mode").value === "dep" && $("when").value ? new Date($("when").value) : new Date();
   if (!silent) { msg(T("routing")); await new Promise(r => setTimeout(r, 10)); }
   const prevKey = !lastPlan ? null : selected < 0 ? "walk" : lastPlan.journeys[selected] ? journeyKey(lastPlan.journeys[selected]) : null;
-  const plan = net.plan({ lat: from.lat, lon: from.lon }, { lat: target.lat, lon: target.lon }, when);
-  plan.from = { ...from }; plan.to = { ...target };
-  plan.next = via ? { to: { ...to } } : null;                         // the second part starts from the place on the way
+  const plan = net.plan({ lat: from.lat, lon: from.lon }, { lat: to.lat, lon: to.lon }, when);
+  plan.from = { ...from }; plan.to = { ...to };
+  plan.next = next ? { to: { ...next } } : null;                        // the second part starts from the first destination
   groupJourneys(plan);
   lastPlan = plan;
   streetWalks(plan);
-  if (via) plan.journeys.length = Math.min(3, plan.journeys.length);       // keep the second part in sight
+  if (next) plan.journeys.length = Math.min(3, plan.journeys.length);       // keep the second part in sight
   selected = 0;
   if (silent && prevKey) reselect(prevKey);
   render();
   planMsg();
   if (!silent) {
-    if (window.Saved) Saved.remember(from, to, via);
+    if (window.Saved) Saved.remember(from, to, next);
     if (phone() && (plan.journeys.length || plan.walk.sec <= 45 * 60)) View.set("results");
     fitAll();
   }
@@ -466,7 +530,7 @@ async function search(silent = false) {
     if (streetWalks(plan)) { reselect(key); render(); }
   }).catch(() => {});
 }
-// the way on after the place on the way, as if one left right after arriving; the real bus is chosen by nextStage()
+// the way on from the first destination, as if one left right after arriving; the real bus is chosen by nextStage()
 function secondPart(plan) {
   const j = currentJourney(), n = plan.next, at = j.arrive;
   if (!n.plan || n.at !== at) {
@@ -486,14 +550,14 @@ function secondHtml(plan) {
   const s = secondPart(plan);
   const how = !s ? T("noRoute") : s.walk ? `🚶 ${T("onFoot")}` : s.j.legs.filter(l => l.type === "ride").map(lineChips).join(" › ");
   const next = s && !s.walk ? [s.j.legs.find(l => l.type === "ride").dep, ...(s.j.more || [])].map(t => fmt(t)).join(", ") : "";
-  return `<div class="part">${T("partNext", { p: `<b>${esc(plan.next.to.name)}</b>` })}</div>
+  return `<div class="part">${T("partNext", { p: `<b>${esc(placeName(plan.next.to))}</b>` })}</div>
     <div class="second"><div class="top"><span class="chips">${how}</span>${s ? `<span class="dur">${mins(s.sec)} ${T("min")}</span>` : ""}</div>
     ${next ? `<div class="more">${T("nearest", { t: next })}</div><small>${T("partNote")}</small>` : ""}</div>
     ${s ? `<div class="via-total">${T("viaTotal", { m: mins(s.total) })}</div>` : ""}`;
 }
-// done at the place on the way: search again from here and now
+// done at the first destination: search again from here and now
 function nextStage(at, to) {
-  setVia(false);
+  setNext(false);
   $("when").value = ""; whenSync();
   if (me.pos && Date.now() - me.pos.t < 60000) useGps(); else setPlace("from", { ...at });
   setPlace("to", { ...to });
@@ -570,7 +634,7 @@ function render() {
   if (!lastPlan) return;
   const { journeys, walk } = lastPlan;
   const now = Date.now() / 1000 - (+lastPlan.date) / 1000;
-  if (lastPlan.next) box.insertAdjacentHTML("beforeend", `<div class="part">${T("partTo", { p: `<b>${esc(lastPlan.to.name)}</b>` })}</div>`);
+  if (lastPlan.next) box.insertAdjacentHTML("beforeend", `<div class="part">${T("partTo", { p: `<b>${esc(placeName(lastPlan.to))}</b>` })}</div>`);
   journeys.forEach((j, idx) => {
     const div = document.createElement("div");
     div.className = "opt" + (idx === selected ? " sel" : "");
@@ -624,7 +688,7 @@ const View = {
     document.body.classList.remove("v-search", "v-results", "v-route", "v-pick");
     if (v === "pick") { routeLayer.clearLayers(); renderPick(); }
     document.body.classList.add("v-" + v);
-    if (v !== "search") for (const w of ["from", "via", "to"]) hideSugg(w);
+    if (v !== "search") for (const w of ["from", "to", "next"]) hideSugg(w);
     Stops.close();
     if (mapShown()) startWatch(); else restWatch();
     if (window.Saved) Saved.closeHist && Saved.closeHist();
@@ -821,11 +885,17 @@ let netData = null;
 function renderFoot() {
   if (!netData) return;
   const built = new Date(netData.built * 1000).toLocaleString(I18N.locale, { dateStyle: "short", timeStyle: "short" });
-  $("foot").innerHTML = `<b>${T("unofficial")}</b><br>
+  const more = (h, html) => `<details><summary>${T(h)}</summary><div>${html}</div></details>`;
+  const mail = "simmerdiman@gmail.com";
+  $("foot").innerHTML = `<div class="ab-top"><b>A2B Novi Sad</b><p>${T("aboutText")}</p></div>
+    <div class="ab-row"><span>${T("dev")}</span><b>${T("devName")}</b></div>
+    <div class="ab-row"><span>${T("contact")}</span><a href="mailto:${mail}">${mail}</a></div>`
+    + more("srcH", `<b>${T("unofficial")}</b><br>
     ${T("footData", { link: '<a href="http://www.gspns.co.rs/red-voznje/gradski" target="_blank" rel="noopener">gspns.co.rs</a>', from: netData.calendars.map(c => fmtDate(c.from)).join(", "), built })}
     ${T("footApprox", { a: `<span class="approx">${T("approxWord")}</span>` })}
     ${status && status.error ? `<br><b class="err">${esc(T("updFail", { e: status.error }))}</b>` : ""}
-    <br>${T("footOsm")}`;
+    <br>${T("footOsm")}`)
+    + more("privH", T("privText")) + more("termH", T("termText"));
 }
 // Ad place at the bottom of the first screen on phones. ad.json: {} = nothing is shown (no empty frame), or
 // {"img": "ads/x.jpg", "url": "https://...", "alt": "text", "until": "2027-01-31"} (picture about 1100 x 570).
@@ -844,7 +914,7 @@ fetch("ad.json", { cache: "no-cache" }).then(r => r.json()).then(a => { adData =
 
 I18N.onChange(() => {
   renderAd();
-  if (place.from && place.from.gps) $("from").value = T("myLoc");
+  for (const w of ["from", "to", "next"]) if (place[w] && place[w].gps) $(w).value = T("myLoc");
   whenSync();
   renderFoot();
   if (lastPlan) { render(); planMsg(); }
