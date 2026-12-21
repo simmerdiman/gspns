@@ -65,7 +65,7 @@ window.I18N = (() => {
     toStopLeg: ["до остановки {s}", "do stajališta {s}", "to stop {s}"],
     fromTerm: ["отправление с конечной по расписанию", "polazak sa okretnice po redu vožnje", "leaves the terminus (timetable)"],
     termAt: ["с конечной в {t} по расписанию", "sa okretnice u {t} po redu vožnje", "leaves the terminus at {t} (timetable)"],
-    houses3d: ["Дома в 3D", "Zgrade u 3D", "3D buildings"],
+    houses3d: ["Вид карты: 2D / 3D", "Prikaz mape: 2D / 3D", "Map view: 2D / 3D"],
     compassRefused: ["нет доступа к компасу — закройте приложение, откройте снова и разрешите", "nema pristupa kompasu — zatvorite aplikaciju, otvorite ponovo i dozvolite", "no compass access — close the app, open it again and allow"],
     noCompass: ["компас выключен — нажмите здесь", "kompas je isključen — dodirnite ovde", "compass is off — tap here"],
     liveNow: ["подходит", "stiže", "arriving"],

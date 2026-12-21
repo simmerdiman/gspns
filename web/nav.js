@@ -65,22 +65,28 @@ window.Compass = (() => {
 // ---------------------------------------------------------------- the turning map
 window.Nav = (() => {
   const { norm, diff } = Compass;
-  const VIEW = { walk: { zoom: 18, pitch: 55 }, ride: { zoom: 16.2, pitch: 50 } };
+  // 2D: straight from above; 3D: from behind with a tilt and houses. The map turns with me in both.
+  const VIEWS = { flat: { walk: { zoom: 17.4, pitch: 0 }, ride: { zoom: 16.6, pitch: 0 } },
+    tilt: { walk: { zoom: 18, pitch: 55 }, ride: { zoom: 16.2, pitch: 50 } } };
+  const view = () => VIEWS[houses ? "tilt" : "flat"][riding ? "ride" : "walk"];
   let m = null, on = false, want = false, auto = true, riding = false;
   let arrow = null, dest = null, bus = null, data = null, styleKey = "";
   let raf = 0, last = 0, cam = null, touching = 0, pinch = false, userZoom = null;
   let head = null, lastGps = null, moveFrom = null, padKey = "";
 
-  // 3D houses: off unless switched on with the "3D" button (they cost battery); the choice is remembered
+  // 3D is off unless switched on with the button (it costs battery); the choice is remembered.
+  // The button says what it switches to.
   let houses = false;
   try { houses = localStorage.getItem("gspns.3d") === "1"; } catch { /* private */ }
   const btn3d = $("b3d");
-  const show3d = () => { btn3d.classList.toggle("on", houses); btn3d.setAttribute("aria-pressed", houses); };
+  const show3d = () => { btn3d.textContent = houses ? "2D" : "3D"; };
   btn3d.onclick = () => {
     houses = !houses;
     try { localStorage.setItem("gspns.3d", houses ? "1" : "0"); } catch { /* private */ }
     show3d();
     if (m && m.getLayer("t-houses")) m.setLayoutProperty("t-houses", "visibility", houses ? "visible" : "none");
+    userZoom = null;
+    if (m && !auto) m.easeTo({ pitch: view().pitch, duration: 500 });      // following: the camera loop does it smoothly
   };
   show3d();
 
@@ -124,7 +130,7 @@ window.Nav = (() => {
 
   function create(style, k) {
     styleKey = k;
-    m = new maplibregl.Map({ container: "nav-map", style, center: [19.8452, 45.2551], zoom: 15, pitch: 50, maxPitch: 65,
+    m = new maplibregl.Map({ container: "nav-map", style, center: [19.8452, 45.2551], zoom: 15, pitch: view().pitch, maxPitch: 65,
       attributionControl: false, fadeDuration: 0 });
     m.on("style.load", addLayers);
     // one finger moves the map freely; two fingers only change the zoom and the map keeps following
@@ -254,7 +260,7 @@ window.Nav = (() => {
     if (!p) { if (!cam && data) overview(); return; }
     const h = heading();
     if (h !== null && (head === null || Math.abs(diff(h, head)) > 1.5)) head = h;       // ignore hand tremble
-    const v = riding ? VIEW.ride : VIEW.walk, zoom = userZoom === null ? v.zoom : userZoom;
+    const v = view(), zoom = userZoom === null ? v.zoom : userZoom;
     const first = !cam || cam.over;
     if (first) cam = { lat: p.lat, lon: p.lon, brg: head || 0, zoom, pitch: v.pitch };
     const old = { ...cam }, ease = T => 1 - Math.exp(-Math.min(dt, 0.5) / T);
