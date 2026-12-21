@@ -23,10 +23,13 @@
 </head>
 <body>
 <div id="splash" aria-hidden="true">
-  <svg class="sp-logo" viewBox="0 0 2048 2048">
-    <path class="sp-route" d="M560 1500 C1180 1500 1460 1495 1460 1165" />
-    <circle class="sp-ring" cx="560" cy="1500" r="170" />
-    <g class="sp-pin"><path fill-rule="evenodd" d="M1460 340a260 260 0 0 1 213 409L1460 1055 1247 749A260 260 0 0 1 1460 340zm0 155a105 105 0 1 0 0 210 105 105 0 1 0 0-210z" /></g>
+  <svg class="sp-logo" viewBox="60 74 380 366">
+    <mask id="sp-m" maskUnits="userSpaceOnUse" x="0" y="0" width="512" height="512"><path class="sp-route" pathLength="1" d="M222 370H306A57 57 0 0 0 306 256H206A57 57 0 0 1 206 142H252" /></mask>
+    <path class="sp-a" d="M72 418L122 298L172 418M90 378H154" />
+    <circle class="sp-ring" cx="214" cy="370" r="17" />
+    <path class="sp-dash" mask="url(#sp-m)" d="M254 370H306A57 57 0 0 0 306 256H206A57 57 0 0 1 206 142H252" />
+    <path class="sp-pin" d="M292 170C278 150 262 137 262 116A30 30 0 0 1 322 116C322 137 306 150 292 170ZM292 105a11 11 0 1 0 0 22a11 11 0 1 0 0-22Z" />
+    <path class="sp-b" d="M350 94V214H394A31 31 0 0 0 394 152H350M390 152A29 29 0 0 0 390 94H350" />
   </svg>
   <div class="sp-title" data-i18n="title">A2B Novi Sad</div>
   <div class="sp-dots"><i></i><i></i><i></i></div>
