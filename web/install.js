@@ -31,12 +31,13 @@
     root.style.setProperty("--gap", v);
     if (document.body) setTimeout(() => window.dispatchEvent(new Event("resize")), 50);       // maps take their new size
   }
+  // Measured only while the start screen covers everything, then left alone: --gap must not change the page height
+  // (iOS answers by resizing the page, which would change --gap again, and the screen jumps).
   if (navigator.standalone === true) {
-    bottomGap();
-    for (const ev of ["DOMContentLoaded", "visibilitychange"]) document.addEventListener(ev, bottomGap);
-    for (const ev of ["load", "pageshow", "resize", "orientationchange"]) window.addEventListener(ev, bottomGap);
-    document.addEventListener("focusout", () => setTimeout(bottomGap, 400));                  // the keyboard has closed
-    for (const ms of [300, 1200, 3000]) setTimeout(bottomGap, ms);
+    document.documentElement.classList.add("ios-app");
+    document.addEventListener("DOMContentLoaded", bottomGap);
+    for (const ms of [400, 1200]) setTimeout(bottomGap, ms);
+    window.addEventListener("orientationchange", () => setTimeout(bottomGap, 500));
   }
 
   const ua = navigator.userAgent;
