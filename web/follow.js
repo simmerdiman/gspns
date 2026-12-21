@@ -320,6 +320,8 @@ window.Follow = (() => {
     lastScroll = "";
     if (st) renderCard(freshFix());
   }
+  // a "full" step only makes sense when the list does not fit in the half-open sheet
+  const canGrow = () => { const b = $("follow-legs"); return b.scrollHeight > b.clientHeight + 4; };
   const sheetState = () => { const c = $("follow-sheet").classList; return c.contains("full") ? "full" : c.contains("open") ? "half" : "closed"; };
   let dragY = null;
   const tg = $("sheet-toggle");
@@ -329,9 +331,9 @@ window.Follow = (() => {
     if (dragY === null) return;
     const dy = e.clientY - dragY, s0 = sheetState();
     dragY = null;
-    if (dy < -25) sheetTo(s0 === "closed" ? "half" : "full");
+    if (dy < -25) sheetTo(s0 === "closed" ? "half" : canGrow() || s0 === "full" ? "full" : "half");
     else if (dy > 25) sheetTo(s0 === "full" ? "half" : "closed");
-    else sheetTo(s0 === "half" ? "full" : s0 === "full" ? "closed" : "half");
+    else sheetTo(s0 === "half" ? (canGrow() ? "full" : "closed") : s0 === "full" ? "closed" : "half");
   });
   tg.addEventListener("pointercancel", () => { dragY = null; });
   I18N.onChange(() => { if (st) update(); });

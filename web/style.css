@@ -432,7 +432,6 @@ body.following #map-wrap, body:not(.following) #map-wrap { bottom: calc(0px - va
 .me-dot.dir svg { opacity: 1; }
 
 #follow-sheet.open.full #follow-legs { max-height: calc(100vh - 260px); }
-body.following #follow-sheet.full #sheet-label::after { content: " ▾▾"; }
 
 /* compact follow card */
 body.following #follow-card { padding: 10px 52px 9px 14px; border-radius: 18px; }
