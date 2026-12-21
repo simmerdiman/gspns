@@ -13,6 +13,32 @@
     lastTouch = now;
   }, { passive: false });
 
+  // iPhone home-screen app with a see-through status bar: iOS often lays the page out shorter by the height of that bar
+  // (47-59 points), leaving an empty strip at the bottom. Measured, not assumed: 0 whenever the page fills the screen.
+  function bottomGap() {
+    const root = document.documentElement;
+    let h = window.innerHeight;
+    if (document.body) {
+      const probe = document.createElement("div");
+      probe.style.cssText = "position:fixed;top:0;bottom:0;left:0;width:0;visibility:hidden";
+      document.body.append(probe);
+      h = probe.getBoundingClientRect().height;
+      probe.remove();
+    }
+    const gap = Math.round(screen.height - h), upright = window.innerWidth < window.innerHeight;
+    const v = upright && gap >= 20 && gap <= 70 ? gap + "px" : "0px";
+    if (root.style.getPropertyValue("--gap") === v) return;
+    root.style.setProperty("--gap", v);
+    if (document.body) setTimeout(() => window.dispatchEvent(new Event("resize")), 50);       // maps take their new size
+  }
+  if (navigator.standalone === true) {
+    bottomGap();
+    for (const ev of ["DOMContentLoaded", "visibilitychange"]) document.addEventListener(ev, bottomGap);
+    for (const ev of ["load", "pageshow", "resize", "orientationchange"]) window.addEventListener(ev, bottomGap);
+    document.addEventListener("focusout", () => setTimeout(bottomGap, 400));                  // the keyboard has closed
+    for (const ms of [300, 1200, 3000]) setTimeout(bottomGap, ms);
+  }
+
   const ua = navigator.userAgent;
   const standalone = navigator.standalone === true || matchMedia("(display-mode: standalone)").matches ||
     matchMedia("(display-mode: fullscreen)").matches || matchMedia("(display-mode: minimal-ui)").matches;
