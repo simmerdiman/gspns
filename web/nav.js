@@ -74,21 +74,19 @@ window.Nav = (() => {
   let raf = 0, last = 0, cam = null, touching = 0, pinch = false, userZoom = null;
   let head = null, lastGps = null, moveFrom = null, padKey = "";
 
-  // 3D is off unless switched on with the button (it costs battery); the choice is remembered.
-  // The button says what it switches to.
+  // every trip opens in 2D; 3D is switched on with the button (it costs battery). The button says what it switches to.
   let houses = false;
-  try { houses = localStorage.getItem("gspns.3d") === "1"; } catch { /* private */ }
   const btn3d = $("b3d");
-  const show3d = () => { btn3d.textContent = houses ? "2D" : "3D"; };
-  btn3d.onclick = () => {
-    houses = !houses;
-    try { localStorage.setItem("gspns.3d", houses ? "1" : "0"); } catch { /* private */ }
-    show3d();
+  function set3d(on3d) {
+    houses = on3d;
+    btn3d.textContent = houses ? "2D" : "3D";
     if (m && m.getLayer("t-houses")) m.setLayoutProperty("t-houses", "visibility", houses ? "visible" : "none");
+  }
+  btn3d.onclick = () => {
+    set3d(!houses);
     userZoom = null;
     if (m && !auto) m.easeTo({ pitch: view().pitch, duration: 500 });      // following: the camera loop does it smoothly
   };
-  show3d();
 
   const el = (cls, html) => { const d = document.createElement("div"); d.className = cls; d.innerHTML = html; return d; };
   const key = () => `${document.documentElement.dataset.theme}|${I18N.lang}`;
@@ -100,6 +98,7 @@ window.Nav = (() => {
     auto = true;
     userZoom = null;
     cam = null;
+    set3d(false);
     try {
       if (!await Base.webgl()) return false;                 // no WebGL: the flat map stays
       if (!m) {
