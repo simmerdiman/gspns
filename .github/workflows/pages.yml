@@ -1,6 +1,6 @@
 # Every morning: re-read the official GSP Novi Sad timetable and stops (www.gspns.co.rs)
 # and the OpenStreetMap address book, then publish the planner (web/ + functions/) on Cloudflare Pages: a2b-novisad.pages.dev.
-# Needs the repository secrets CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID.
+# Needs the repository secret CLOUDFLARE_API_TOKEN (permission: Account - Cloudflare Pages - Edit).
 name: Timetable + Pages
 
 on:
@@ -24,7 +24,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_ACCOUNT_ID: 2a02086e137859ddedbe35d31c9f9dde      # not a secret, only names the account
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
