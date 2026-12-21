@@ -27,6 +27,8 @@
   window.INSTALL_GATE = gate;
   if (!gate) return;
   document.documentElement.classList.add("gated");
+  document.documentElement.classList.remove("boot");      // no start screen here
+  if (window.Theme) Theme.apply();
 
   let deferred = null, installed = false, copied = false;
   window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); deferred = e; render(); });

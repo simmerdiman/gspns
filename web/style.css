@@ -171,7 +171,7 @@ html.gated body > #panel, html.gated body > #map-wrap { display: none; }
 
 /* ---------------------------------------------------------------- loading screen */
 #splash { position: fixed; inset: 0; z-index: 6000; display: flex; flex-direction: column; align-items: center; justify-content: center;
-  gap: 18px; background: linear-gradient(135deg, #285aff, #7c3aed); color: #fff; transition: opacity .45s ease, visibility .45s; }
+  gap: 18px; background: linear-gradient(180deg, #285aff, #7c3aed); color: #fff; transition: opacity .45s ease, visibility .45s; }
 #splash.hide { opacity: 0; visibility: hidden; }
 html.gated #splash { display: none; }
 .sp-logo { width: 150px; height: 150px; overflow: visible; filter: drop-shadow(0 10px 24px #1b0f6a55); }

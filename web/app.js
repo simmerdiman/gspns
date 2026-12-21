@@ -768,9 +768,16 @@ async function load() {
   if (!place.from) useGps();
   if (window.Follow) Follow.restore();
 }
-// loading screen: at least the logo animation (~1.4 s), then fade out once the timetable is ready
-const splashMin = new Promise(r => setTimeout(r, 1400));
-function hideSplash() { const s = $("splash"); if (s) { s.classList.add("hide"); setTimeout(() => s.remove(), 600); } }
+// loading screen: at least the logo animation (~1.6 s), then fade out once the timetable is ready
+const splashMin = new Promise(r => setTimeout(r, 1700));
+function hideSplash() {
+  const s = $("splash");
+  if (!s || s.classList.contains("hide")) return;
+  s.classList.add("hide");
+  document.documentElement.classList.remove("boot");       // status bar back from the start screen's blue
+  Theme.apply();
+  setTimeout(() => s.remove(), 600);
+}
 if (!window.INSTALL_GATE) load().catch(e => msg(T("loadFail", { e }), true)).finally(() => splashMin.then(() => { hideSplash(); map.invalidateSize(); }));
 setTimeout(hideSplash, 12000);           // never keep it longer than that (slow network)
 if ("serviceWorker" in navigator && location.protocol !== "file:" && location.port !== "8766")

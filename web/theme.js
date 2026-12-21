@@ -38,7 +38,8 @@
     if (lastDark !== null && lastDark !== dark) hooks.forEach(f => f());
     lastDark = dark;
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.content = dark ? "#0d0f1c" : "#f3f4fa";
+    // the phone's status bar takes this colour; html.boot = the start screen is on, whose top edge is blue
+    if (meta) meta.content = document.documentElement.classList.contains("boot") ? "#285aff" : dark ? "#0d0f1c" : "#f3f4fa";
     const b = document.getElementById("theme");
     if (b) {
       const ic = b.querySelector(".ic") || b;
