@@ -1,5 +1,0 @@
-# Cloudflare Worker: live bus arrivals for A2B Novi Sad (proxy + 20 s cache in front of NSmart)
-name = "a2b-live"
-main = "src/index.js"
-compatibility_date = "2026-12-01"
-workers_dev = true

@@ -47,6 +47,7 @@ self.addEventListener("fetch", e => {
   const req = e.request;
   if (req.method !== "GET") return;
   const u = new URL(req.url);
+  if (u.pathname.endsWith("/arr")) return;               // live arrivals: never from the cache
   if (u.origin === location.origin) {
     e.respondWith(u.pathname.includes("/vendor/") ? cacheFirst(req, APP, 0, true) : networkFirst(req, APP, 8000));
   } else if (u.hostname === "tiles.openfreemap.org") {

@@ -1,5 +1,6 @@
 # Every morning: re-read the official GSP Novi Sad timetable and stops (www.gspns.co.rs)
-# and the OpenStreetMap address book, then publish the planner (web/) on GitHub Pages.
+# and the OpenStreetMap address book, then publish the planner (web/ + functions/) on Cloudflare Pages: a2b-novisad.pages.dev.
+# Needs the repository secrets CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID.
 name: Timetable + Pages
 
 on:
@@ -21,6 +22,9 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -41,6 +45,9 @@ jobs:
           V="${GITHUB_SHA::8}-${GITHUB_RUN_NUMBER}"
           sed -i "s/__V__/$V/g" web/index.html web/sw.js
           grep -c "$V" web/index.html
+      - name: Publish on Cloudflare Pages
+        if: env.CLOUDFLARE_API_TOKEN != ''
+        run: npx --yes wrangler@4 pages deploy web --project-name a2b-novisad --branch main --commit-dirty=true
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

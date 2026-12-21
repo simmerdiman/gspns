@@ -1,3 +1,5 @@
 __pycache__/
 geocache.json
 web/network.tmp
+web/*.tmp
+.wrangler/

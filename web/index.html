@@ -105,7 +105,7 @@
 <script src="raptor.js?v=__V__"></script>
 <script src="geocode.js?v=__V__"></script>
 <script src="walk.js?v=__V__"></script>
-<script>window.LIVE_URL = "";   // live arrivals worker (worker/), empty = timetable only</script>
+<script>window.LIVE_URL = /\.pages\.dev$/.test(location.hostname) ? "." : "";   // live arrivals (functions/arr.js), empty = timetable only</script>
 <script src="live.js?v=__V__"></script>
 <script src="app.js?v=__V__"></script>
 <script src="saved.js?v=__V__"></script>
