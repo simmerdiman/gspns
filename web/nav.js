@@ -71,6 +71,19 @@ window.Nav = (() => {
   let raf = 0, last = 0, cam = null, touching = 0, pinch = false, userZoom = null;
   let head = null, lastGps = null, moveFrom = null, padKey = "";
 
+  // 3D houses: off unless switched on with the "3D" button (they cost battery); the choice is remembered
+  let houses = false;
+  try { houses = localStorage.getItem("gspns.3d") === "1"; } catch { /* private */ }
+  const btn3d = $("b3d");
+  const show3d = () => { btn3d.classList.toggle("on", houses); btn3d.setAttribute("aria-pressed", houses); };
+  btn3d.onclick = () => {
+    houses = !houses;
+    try { localStorage.setItem("gspns.3d", houses ? "1" : "0"); } catch { /* private */ }
+    show3d();
+    if (m && m.getLayer("t-houses")) m.setLayoutProperty("t-houses", "visibility", houses ? "visible" : "none");
+  };
+  show3d();
+
   const el = (cls, html) => { const d = document.createElement("div"); d.className = cls; d.innerHTML = html; return d; };
   const key = () => `${document.documentElement.dataset.theme}|${I18N.lang}`;
   const isDark = () => document.documentElement.dataset.theme === "dark";
@@ -147,6 +160,7 @@ window.Nav = (() => {
     if (m.getSource("openmaptiles")) {
       const label = m.getStyle().layers.find(l => l.type === "symbol");
       m.addLayer({ id: "t-houses", type: "fill-extrusion", source: "openmaptiles", "source-layer": "building", minzoom: 14.5,
+        layout: { visibility: houses ? "visible" : "none" },
         filter: ["!=", ["get", "hide_3d"], true],
         paint: { "fill-extrusion-color": isDark() ? "#2b3152" : "#d9dbe6", "fill-extrusion-opacity": isDark() ? 0.75 : 0.8,
           "fill-extrusion-height": ["coalesce", ["get", "render_height"], 6], "fill-extrusion-base": ["coalesce", ["get", "render_min_height"], 0] } },
