@@ -161,13 +161,16 @@ window.Nav = (() => {
   const EMPTY = { type: "FeatureCollection", features: [] };
   function addLayers() {
     if (m.getSource("trip")) return;
+    m.setLight({ anchor: "viewport", position: [1.2, 210, 35], intensity: isDark() ? 0.3 : 0.5 });   // softer at night: walls stay visible
     // houses in 3D under the labels and the route (so they never hide the way); heights come from OpenStreetMap
     if (m.getSource("openmaptiles")) {
-      const label = m.getStyle().layers.find(l => l.type === "symbol");
+      // above every flat layer (the dark style draws black footprints and roads after its first labels), below the last labels
+      const all = m.getStyle().layers;
+      const label = all[all.findLastIndex(l => l.type !== "symbol") + 1];
       m.addLayer({ id: "t-houses", type: "fill-extrusion", source: "openmaptiles", "source-layer": "building", minzoom: 14.5,
         layout: { visibility: houses ? "visible" : "none" },
         filter: ["!=", ["get", "hide_3d"], true],
-        paint: { "fill-extrusion-color": isDark() ? "#2b3152" : "#d9dbe6", "fill-extrusion-opacity": isDark() ? 0.75 : 0.8,
+        paint: { "fill-extrusion-color": isDark() ? "#3f455c" : "#d9dbe6", "fill-extrusion-opacity": isDark() ? 1 : 0.8,
           "fill-extrusion-height": ["coalesce", ["get", "render_height"], 6], "fill-extrusion-base": ["coalesce", ["get", "render_min_height"], 0] } },
         label && label.id);
     }
