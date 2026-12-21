@@ -89,7 +89,11 @@ const Base = (() => {
       if (!layer) layer = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap" }).addTo(map);
     }
   }
-  return { set };
+  async function webgl() {              // libraries loaded and WebGL works (navigator view, nav.js)
+    await loadLibs();
+    try { return !!window.maplibregl && !!(document.createElement("canvas").getContext("webgl2") || document.createElement("canvas").getContext("webgl")); } catch { return false; }
+  }
+  return { set, style, webgl };
 })();
 
 function drawPins() {
@@ -170,8 +174,9 @@ function smoothFix(fix) {
     return fix;
   }
   const dt = Math.max(0.2, (fix.t - kf.t) / 1000);
-  const v = fix.speed > 0 ? fix.speed : 1.5;                 // m/s; unknown speed = walking pace
-  kf.P += dt * (2 + v) * (2 + v);                           // uncertainty grows while we move
+  // m/s: with a known speed trust it (standing still = the dot stays put), unknown = walking pace with a margin
+  const v = fix.speed != null && fix.speed >= 0 ? fix.speed + 0.5 : 3.5;
+  kf.P += dt * v * v;                                       // uncertainty grows while we move
   const K = kf.P / (kf.P + fix.acc * fix.acc);              // 0..1: how much to trust the new fix
   kf.lat += K * (fix.lat - kf.lat);
   kf.lon += K * (fix.lon - kf.lon);

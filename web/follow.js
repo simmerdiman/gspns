@@ -59,6 +59,7 @@ window.Follow = (() => {
 
   // ---------------------------------------------------------- start / stop / persist
   function start(j, plan) {
+    Compass.request();                            // iPhone allows asking for the compass only right in the tap
     st = { j, plan: { from: plan.from, to: plan.to, date: +plan.date }, built: net.data.built,
       leg: 0, prog: -Infinity, auto: true, alerted: {}, started: Date.now() };
     unlockAudio();
@@ -79,14 +80,19 @@ window.Follow = (() => {
     const f = freshFix();
     if (f) map.setView([f.lat, f.lon], 17);
     else { drawJourney(st.j, st.plan); fitAll(); }
+    if (!Compass.needsTap()) Compass.request();
+    Nav.open().then(ok => { if (ok && st) { lastDrawKey = ""; update(); } else if (ok) Nav.close(); });
   }
+  // trip restored after the app was reloaded: the first tap anywhere switches the compass on
+  document.addEventListener("click", () => { if (st && Compass.needsTap()) Compass.request(); });
 
   function stop() {
     st = null;
     localStorage.removeItem(K);
     clearInterval(timer);
     if (wake) { wake.release().catch(() => {}); wake = null; }
-    drawBus(null); liveT = 0;
+    drawBus(null); liveT = 0; offPath = 0;
+    Nav.close();
     document.body.classList.remove("following");
     $("plan-view").hidden = false;
     $("follow-view").hidden = true;
@@ -155,11 +161,33 @@ window.Follow = (() => {
   // ---------------------------------------------------------- tracking
   function onPos(fix) {
     if (!st) return;
+    Nav.onFix(fix);
+    reroute(fix);
     update();
-    if (st.auto) map.panTo([fix.lat, fix.lon], { animate: true });
+    if (st.auto && !Nav.active()) map.panTo([fix.lat, fix.lon], { animate: true });
   }
 
-  function recenter() { if (st) st.auto = true; }
+  // on foot and off the drawn path (three fixes in a row, more than 35 m): draw a new path from here
+  let offPath = 0;
+  function reroute(fix) {
+    const l = cur();
+    if (l.type !== "walk" || !l.path || fix.acc > 40 || !window.Walk || !Walk.ready()) { offPath = 0; return; }
+    const k = Math.cos(fix.lat * Math.PI / 180) * 111320, X = p => p[1] * k, Y = p => p[0] * 111320;
+    const px = fix.lon * k, py = fix.lat * 111320;
+    let d = Infinity;
+    for (let i = 0; i + 1 < l.path.length; i++) {
+      const ax = X(l.path[i]), ay = Y(l.path[i]), dx = X(l.path[i + 1]) - ax, dy = Y(l.path[i + 1]) - ay;
+      const t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy || 1e-9)));
+      d = Math.min(d, Math.hypot(px - ax - t * dx, py - ay - t * dy));
+    }
+    offPath = d > Math.max(35, fix.acc + 15) ? offPath + 1 : 0;
+    if (offPath < 3) return;
+    offPath = 0;
+    const r = Walk.route([fix.lat, fix.lon], pt(l.to, st.plan));
+    if (r) { l.path = r.path; l.realM = r.m; lastDrawKey = ""; }
+  }
+
+  function recenter() { if (st) { st.auto = true; Nav.follow(); } }
   map.on("dragstart", () => { if (st) st.auto = false; });
 
   function update() {
@@ -251,7 +279,7 @@ window.Follow = (() => {
       list = stopsAhead(l).map(s => `<div data-stop="${s.i}" class="st ${s.passed ? "passed" : ""} ${s.i === l.to ? "exit" : ""} ${s.i === l.from ? "board" : ""}">
           <span class="t">${s.i === l.from && l.from === 0 ? "" : "~"}${fmt(s.t)}</span><span class="n">${esc(s.name)}</span></div>`).join("");
     }
-    card.innerHTML = `<button type="button" class="card-x" aria-label="${T("finish")}"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>${html}<div class="meta">${step} · ${T("arriveAt", { t: fmt(st.j.arrive) })}${fix && fix.acc < 60 ? "" : ` · <span class="warn">${fix ? gps : T("noGps")}</span>`}</div>`;
+    card.innerHTML = `<button type="button" class="card-x" aria-label="${T("finish")}"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>${html}<div class="meta">${step} · ${T("arriveAt", { t: fmt(st.j.arrive) })}${fix && fix.acc < 60 ? "" : ` · <span class="warn">${fix ? gps : T("noGps")}</span>`}${l.type === "walk" && Compass.needsTap() ? ` · <span class="warn">${T(Compass.refused() ? "compassRefused" : "noCompass")}</span>` : ""}</div>`;
     const box = $("follow-legs");
     box.classList.toggle("manual", !fix);
     if (list) {
@@ -306,6 +334,7 @@ window.Follow = (() => {
     Live.forLeg(r, st.plan).then(x => { if (!st) return; st.live = x; drawBus(x); renderCard(freshFix()); });
   }
   function drawBus(x) {
+    Nav.setBus(x);
     if (!x || x.lat == null) { if (busMark) { map.removeLayer(busMark); busMark = null; } return; }
     const ll = [x.lat, x.lng];
     if (!busMark) busMark = L.marker(ll, { interactive: false, zIndexOffset: 900, icon: L.divIcon({ className: "bus-mark", iconSize: [34, 34], iconAnchor: [17, 17],
@@ -319,7 +348,9 @@ window.Follow = (() => {
     lastDrawKey = key;
     pinLayer.clearLayers();
     L.marker(pt("dest", st.plan), { icon: pinIcon("📍") }).addTo(pinLayer);
-    drawJourney(st.j, st.plan, (li, i) => li < st.leg || (li === st.leg && st.prog >= i + 0.05));
+    const passed = (li, i) => li < st.leg || (li === st.leg && st.prog >= i + 0.05);
+    drawJourney(st.j, st.plan, passed);
+    Nav.draw(st.j, st.plan, passed, st.leg);
   }
 
   // the card's (x) ends the trip; a step in the sheet's step list can be chosen by hand if GPS got it wrong

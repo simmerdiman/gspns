@@ -478,3 +478,17 @@ body.following #follow-card { padding: 10px 52px 9px 14px; border-radius: 18px; 
 .bus-mark { background: none; border: 0; }
 .bus-ic { display: flex; align-items: center; gap: 2px; padding: 3px 6px; border-radius: 12px; background: #fff; box-shadow: 0 2px 8px #0005; font-size: 15px; white-space: nowrap; }
 .bus-ic b { font-size: 12px; color: #1d232b; }
+
+/* navigator view of the trip mode (nav.js): a turning, tilted map instead of the flat one */
+#nav-map { position: absolute; inset: 0; display: none; }
+#nav-credits { display: none; }
+body.nav3d #nav-map { display: block; }
+body.nav3d #map { visibility: hidden; }
+body.nav3d #nav-credits { display: flex; position: absolute; left: 0; bottom: var(--sheet-h, 60px); z-index: 900; }
+.nav-arrow { width: 48px; height: 48px; pointer-events: none; }
+.nav-arrow svg { width: 48px; height: 48px; filter: drop-shadow(0 3px 5px #0006); }
+.nav-arrow circle { fill: #4f46e5; stroke: #fff; stroke-width: 3; }
+.nav-arrow path { fill: #fff; stroke: none; }
+.nav-arrow.nodir path { display: none; }
+.nav-dest { font-size: 30px; line-height: 30px; pointer-events: none; }
+body.nav3d.nav-free #me { background: var(--grad); color: #fff; }

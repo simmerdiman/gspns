@@ -9,7 +9,7 @@
   let lastTouch = 0;
   document.addEventListener("touchend", e => {           // double tap outside the map must not zoom the page
     const now = Date.now();
-    if (now - lastTouch < 320 && !e.target.closest("#map, input, textarea, select")) e.preventDefault();
+    if (now - lastTouch < 320 && !e.target.closest("#map, #nav-map, input, textarea, select")) e.preventDefault();
     lastTouch = now;
   }, { passive: false });
 

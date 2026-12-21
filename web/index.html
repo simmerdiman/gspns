@@ -81,6 +81,8 @@
 </div>
 <div id="map-wrap">
   <div id="map"></div>
+  <div id="nav-map"></div>
+  <div id="nav-credits" class="credits"><button type="button" aria-label="Map data" onclick="this.parentNode.classList.toggle('open')">i</button><span><a href="https://openfreemap.org" target="_blank">OpenFreeMap</a> © <a href="https://www.openmaptiles.org/" target="_blank">OpenMapTiles</a> © <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a></span></div>
   <button type="button" id="me" data-i18n-title="whereAmI"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="2.4" class="dot"/><path d="M12 2v3.5M12 18.5V22M2 12h3.5M18.5 12H22"/></svg></button>
   <div id="pick-top"><button type="button" id="pick-back" class="iconbtn"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><div data-i18n="pickHint">Нажмите на карту</div></div>
   <div id="pick-bottom"><div id="pick-places"></div><button type="button" id="pick-go" data-i18n="find">Найти</button></div>
@@ -102,6 +104,7 @@
 <script src="live.js?v=__V__"></script>
 <script src="app.js?v=__V__"></script>
 <script src="saved.js?v=__V__"></script>
+<script src="nav.js?v=__V__"></script>
 <script src="follow.js?v=__V__"></script>
 </body>
 </html>
