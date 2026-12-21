@@ -31,9 +31,9 @@ async function networkFirst(req, name, ms) {
   }
 }
 
-async function cacheFirst(req, name, limit) {
+async function cacheFirst(req, name, limit, anyVersion) {
   const cache = await caches.open(name);
-  const hit = await cache.match(req);
+  const hit = await cache.match(req, { ignoreSearch: !!anyVersion });
   if (hit) return hit;
   const res = await fetch(req);
   if (res.ok) {
@@ -48,8 +48,8 @@ self.addEventListener("fetch", e => {
   if (req.method !== "GET") return;
   const u = new URL(req.url);
   if (u.origin === location.origin) {
-    e.respondWith(u.pathname.includes("/vendor/") ? cacheFirst(req, APP) : networkFirst(req, APP, 8000));
+    e.respondWith(u.pathname.includes("/vendor/") ? cacheFirst(req, APP, 0, true) : networkFirst(req, APP, 8000));
   } else if (u.hostname === "tiles.openfreemap.org") {
-    e.respondWith(u.pathname.startsWith("/styles/") ? networkFirst(req, TILES, 5000) : cacheFirst(req, TILES, MAX_TILES));
+    e.respondWith((u.pathname.startsWith("/styles/") || u.pathname === "/planet") ? networkFirst(req, TILES, 5000) : cacheFirst(req, TILES, MAX_TILES));
   }
 });
