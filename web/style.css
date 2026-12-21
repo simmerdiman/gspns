@@ -571,3 +571,6 @@ html[data-theme="dark"] #when-tool.set { color: #10121f; }
   #b-set { top: calc(var(--top) + 7px); }
   body.following #follow-card .card-x { top: 12px; }
 }
+
+/* an iPhone lays the page out a little short at launch: the start screen reaches below the edge, and what is under it is violet too */
+#splash::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 160px; background: #7c3aed; }

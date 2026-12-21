@@ -735,7 +735,7 @@ function legHtml(l, plan) {
 // GSP writes names in capitals: "BULEVAR OSLOBOĐENJA" -> "Bulevar Oslobođenja" (shorter, easier to read)
 function niceName(s) {
   return s.toLocaleLowerCase("sr-Latn").replace(/(^|[\s\-(.\/"„])(\p{L})/gu, (m, a, c) => a + c.toLocaleUpperCase("sr-Latn"))
-    .replace(/\b(i{1,3}|iv|v|vi{1,3}|ix|x)\b/gi, m => m.toUpperCase()).replace(/\b(Nis|Ns|Gsp|Jgsp)\b/g, m => m.toUpperCase());
+    .replace(/(?<![\p{L}])(i{1,3}|iv|v|vi{1,3}|ix|x)(?![\p{L}])/giu, m => m.toUpperCase()).replace(/\b(Nis|Ns|Gsp|Jgsp)\b/g, m => m.toUpperCase());
 }
 
 // where each stop of a pattern lies on its route line: segment index, position on it, distance along the line.
