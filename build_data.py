@@ -277,6 +277,42 @@ def variant_for(codes, name, mark, d):
     return None
 
 
+NSMART_STATIONS = "https://online.nsmart.rs/sr/AnnouncementForStation/getAllStations"
+
+
+def nsmart_ids(stop_list):
+    """NSmart station id for every stop (0 = none): the official passenger app's stop list, used for live
+    arrivals. Same name within 120 m, else the nearest station within 40 m. One request per build."""
+    import unicodedata
+    try:
+        req = urllib.request.Request(NSMART_STATIONS, data=b"", method="POST", headers={
+            "User-Agent": UA, "X-Requested-With": "XMLHttpRequest", "Content-Type": "application/x-www-form-urlencoded"})
+        with urllib.request.urlopen(req, timeout=90) as r:
+            stations = json.loads(r.read().decode("utf-8"))
+    except Exception as e:
+        print("nsmart station list failed:", e)
+        return []
+
+    def key(s):
+        t = unicodedata.normalize("NFD", s.lower().replace("đ", "d"))
+        return re.sub(r"[^a-z0-9]", "", "".join(c for c in t if not unicodedata.combining(c)))
+
+    pts = []
+    for x in stations:
+        try:
+            c = x["coordinates"]
+            pts.append((int(x["id"]), key(x["name"]), float(c["latitude"]), float(c["longitude"])))
+        except (KeyError, TypeError, ValueError):
+            continue
+    out = []
+    for name, la, lo in stop_list:
+        near = sorted((dist((la, lo), (p[2], p[3])), p) for p in pts)[:5]
+        same = [p for dd, p in near if dd < 120 and p[1] == key(name)]
+        out.append(same[0][0] if same else near[0][1][0] if near and near[0][0] < 40 else 0)
+    print(f"nsmart: {sum(1 for x in out if x)} of {len(out)} stops matched")
+    return out
+
+
 def build():
     t0 = time.time()
     variants = map_variants()
@@ -356,6 +392,7 @@ def build():
         "built": int(time.time()),
         "source": BASE,
         "stops": stop_list,
+        "ns": nsmart_ids(stop_list),
         "patterns": patterns,
         "calendars": calendars,
         "missing": sorted(missing),

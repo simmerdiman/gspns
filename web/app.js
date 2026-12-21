@@ -493,7 +493,7 @@ function render() {
     div.innerHTML = `<div class="top"><span class="times">${fmt(j.depart)} → ${fmt(j.arrive)}</span>
       <span class="dur">${mins(j.arrive - j.depart)} ${T("min")}</span></div>
       <div class="chips">${chips} <span>· ${tr ? `${tr} ${I18N.plural(tr, "transfers")}` : T("direct")} · ${T("walkMin", { m: mins(walkMin) })}</span>
-      ${leave > 0 && leave < 3600 && $("when-mode").value === "now" ? `<span class="leave">${T("inMin", { m: mins(leave) })}</span>` : ""}</div>
+      <span class="leave" data-j="${idx}">${leave > 0 && leave < 3600 && $("when-mode").value === "now" ? T("inMin", { m: mins(leave) }) : ""}</span></div>
       ${j.more && j.more.length ? `<div class="more">${T("alsoAt", { t: j.more.map(t => fmt(t)).join(", ") })}</div>` : ""}
       <div class="legs">${j.legs.map(l => legHtml(l)).join("")}
         <button type="button" class="go-btn">${T("go")}</button></div>`;
@@ -519,6 +519,7 @@ function render() {
   drawJourney(currentJourney());
   renderHead();
   renderRoute();
+  liveCards();
 }
 const currentJourney = () => !lastPlan ? null : selected < 0
   ? { legs: [{ type: "walk", from: "orig", to: "dest", path: lastPlan.walk.path, start: lastPlan.t0, sec: lastPlan.walk.sec, m: lastPlan.walk.m, realM: lastPlan.walk.real ? lastPlan.walk.m : undefined }],
@@ -567,6 +568,7 @@ function renderRoute() {
     : `<div class="rs-times">${fmt(j.depart)} → ${fmt(j.arrive)} <span>${mins(j.arrive - j.depart)} ${T("min")}</span></div>
        <div class="rs-sub">${rides.map(lineChips).join(" › ")} · ${tr ? `${tr} ${I18N.plural(tr, "transfers")}` : T("direct")}</div>`;
   $("route-legs").innerHTML = j.walkOnly ? "" : j.legs.map(l => legHtml(l)).join("");
+  liveRoute(j);
   $("route-go").hidden = !!j.walkOnly;
   $("route-go").textContent = T("go");
   requestAnimationFrame(() => {
@@ -574,6 +576,28 @@ function renderRoute() {
   });
 }
 $("route-go").onclick = () => { const j = currentJourney(); if (j && !j.walkOnly) Follow.start(j, lastPlan); };
+
+// ---------------------------------------------------------------- live arrivals (live.js)
+// options: the first bus of each option; route view: every bus of the chosen option
+function liveCards() {
+  if (!window.Live || !Live.enabled() || !lastPlan || $("when-mode").value !== "now") return;
+  const plan = lastPlan;
+  plan.journeys.forEach((j, idx) => {
+    const first = j.legs.find(l => l.type === "ride");
+    Live.forLeg(first, plan).then(r => {
+      const el = document.querySelector(`.leave[data-j="${idx}"]`);
+      if (r && el && lastPlan === plan) el.innerHTML = Live.badge(r);
+    });
+  });
+}
+function liveRoute(j) {
+  if (!window.Live || !Live.enabled() || !lastPlan || j.walkOnly || $("when-mode").value !== "now") return;
+  const plan = lastPlan, rows = () => [...$("route-legs").querySelectorAll(".leg.ride .d")];
+  j.legs.filter(l => l.type === "ride").forEach((l, i) => Live.forLeg(l, plan).then(r => {
+    const row = rows()[i];
+    if (r && row && lastPlan === plan && !row.querySelector(".live")) row.insertAdjacentHTML("beforeend", " " + Live.badge(r));
+  }));
+}
 
 const lineChip = line => `<span class="chip" style="background:${lineColor(line)}">${esc(line)}</span>`;
 // a ride leg may be served by several lines ("any of 8 / 1 / 4"): same stops from boarding to exit

@@ -86,6 +86,7 @@ window.Follow = (() => {
     localStorage.removeItem(K);
     clearInterval(timer);
     if (wake) { wake.release().catch(() => {}); wake = null; }
+    drawBus(null); liveT = 0;
     document.body.classList.remove("following");
     $("plan-view").hidden = false;
     $("follow-view").hidden = true;
@@ -187,6 +188,7 @@ window.Follow = (() => {
     }
     // no GPS: nothing moves by the clock (buses run late) - the step stays until GPS returns or is picked by hand
     persist();
+    pollLive();
     renderCard(fix);
     redraw();
   }
@@ -223,7 +225,7 @@ window.Follow = (() => {
         html = `<div class="big">${at ? T("atStop") : T("goToStop")}</div>
           <div><b>${esc(target)}</b>${d !== null && !at ? ` · ${fmtDist(d * 1.2)}` : ""}</div>`;
         if (P) html += `<div class="sub">${lineChips(next)} → ${esc(P.head.split(" - ").at(-1))} ${T("atTime", { t: (next.from === 0 ? "" : "~") + fmt(next.dep) })}
-          ${wait > 60 ? T("inMin", { m: mins(wait) }) : wait > -120 ? T("arriving") : T("missed")}</div>`;
+          ${st.live ? Live.badge(st.live) : wait > 60 ? T("inMin", { m: mins(wait) }) : wait > -120 ? T("arriving") : T("missed")}</div>`;
       }
     } else {
       const P = net.pats[l.p];
@@ -233,7 +235,7 @@ window.Follow = (() => {
       if (!boarded) {
         const wait = l.dep - now;
         html = `<div class="big">${lineChips(l)} ${T("waitBus")}</div>
-          <div>→ ${esc(head)} · ${l.from === 0 ? "" : "~"}${fmt(l.dep)} ${wait > 60 ? T("inMin", { m: mins(wait) }) : ""}</div>
+          <div>→ ${esc(head)} · ${l.from === 0 ? "" : "~"}${fmt(l.dep)} ${st.live ? Live.badge(st.live) : wait > 60 ? T("inMin", { m: mins(wait) }) : ""}</div>
           <div class="sub">${T("exitCap")}: <b>${esc(exitName)}</b> · ${T("stopsN", { n: l.to - l.from })}</div>`;
       } else {
         const passed = Math.floor(st.prog + 0.05);
@@ -286,6 +288,29 @@ window.Follow = (() => {
     wrap.querySelector(".mark").style.transform = `translateY(${y - 11}px)`;
     wrap.querySelector(".rail i").style.height = `${Math.max(0, y - c(els[0]))}px`;
     wrap.classList.toggle("riding", boarded);
+  }
+
+  // ---------------------------------------------------------- live bus (NSmart via live.js)
+  let liveT = 0, busMark = null;
+  function waitingRide() {                       // the ride we are walking to / waiting for, if not on board yet
+    const l = cur();
+    if (l.type === "ride") return st.prog >= l.from + 0.15 ? null : l;
+    const next = legs()[st.leg + 1];
+    return next && next.type === "ride" ? next : null;
+  }
+  function pollLive() {
+    if (!window.Live || !Live.enabled() || Date.now() - liveT < 20000) return;
+    liveT = Date.now();
+    const r = waitingRide();
+    if (!r) { st.live = null; drawBus(null); return; }
+    Live.forLeg(r, st.plan).then(x => { if (!st) return; st.live = x; drawBus(x); renderCard(freshFix()); });
+  }
+  function drawBus(x) {
+    if (!x || x.lat == null) { if (busMark) { map.removeLayer(busMark); busMark = null; } return; }
+    const ll = [x.lat, x.lng];
+    if (!busMark) busMark = L.marker(ll, { interactive: false, zIndexOffset: 900, icon: L.divIcon({ className: "bus-mark", iconSize: [34, 34], iconAnchor: [17, 17],
+      html: `<div class="bus-ic">🚌<b>${esc(x.line)}</b></div>` }) }).addTo(map);
+    else busMark.setLatLng(ll);
   }
 
   function redraw() {

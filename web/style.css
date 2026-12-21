@@ -467,3 +467,14 @@ body.following #follow-card { padding: 10px 52px 9px 14px; border-radius: 18px; 
 .opt .more { margin-top: 3px; font-size: 12px; color: var(--muted); }
 #sheet-toggle { touch-action: none; user-select: none; -webkit-user-select: none; padding-top: 10px; padding-bottom: 12px; }
 #sheet-toggle .grip { width: 44px; height: 6px; }
+
+/* live arrivals */
+.live { display: inline-flex; align-items: center; gap: 5px; font-weight: 700; color: var(--ok); white-space: nowrap; }
+.live:not(.gps) { color: var(--accent); }
+.live .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 0 #17945a88; animation: live-dot 1.6s infinite; }
+@keyframes live-dot { 70% { box-shadow: 0 0 0 7px #17945a00; } 100% { box-shadow: 0 0 0 0 #17945a00; } }
+#follow-card .live, .rs-sub .live { color: #b8ffd9; }
+#follow-card .live .dot { background: #b8ffd9; }
+.bus-mark { background: none; border: 0; }
+.bus-ic { display: flex; align-items: center; gap: 2px; padding: 3px 6px; border-radius: 12px; background: #fff; box-shadow: 0 2px 8px #0005; font-size: 15px; white-space: nowrap; }
+.bus-ic b { font-size: 12px; color: #1d232b; }

@@ -65,6 +65,7 @@ window.I18N = (() => {
     toStopLeg: ["до остановки {s}", "do stajališta {s}", "to stop {s}"],
     fromTerm: ["отправление с конечной по расписанию", "polazak sa okretnice po redu vožnje", "leaves the terminus (timetable)"],
     termAt: ["с конечной в {t} по расписанию", "sa okretnice u {t} po redu vožnje", "leaves the terminus at {t} (timetable)"],
+    liveNow: ["подходит", "stiže", "arriving"],
     alsoAt: ["следующие: {t}", "sledeći: {t}", "next: {t}"],
     dirTo: ["в сторону {h}", "pravac {h}", "towards {h}"],
     stopsN: ["{n} ост.", "{n} stan.", "{n} stops"],
