@@ -58,7 +58,7 @@ window.I18N = (() => {
     min: ["мин", "min", "min"],
     direct: ["без пересадок", "bez presedanja", "direct"],
     walkMin: ["пешком {m} мин", "pešice {m} min", "walk {m} min"],
-    go: ["▶ Еду — следить за поездкой", "▶ Krećem — prati vožnju", "▶ Go — follow my trip"],
+    go: ["▶ В путь", "▶ Kreni", "▶ Start"],
     onFoot: ["Пешком", "Pešice", "On foot"],
     walkNote: ["≈ {km} км по прямой с поправкой на улицы", "≈ {km} km vazdušnom linijom, uz korekciju za ulice", "≈ {km} km straight line, adjusted for streets"],
     toDestLeg: ["до места назначения", "do odredišta", "to the destination"],
