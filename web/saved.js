@@ -67,13 +67,13 @@ window.Saved = (() => {
   }
 
   // called after every search: remembers both places and the trip
-  function remember(from, to) {
-    const places = load(K_PLACES).filter(p => !same(p, from) && !same(p, to));
-    for (const p of [to, from]) if (!p.gps) places.unshift({ ...slim(p), t: Date.now() });
+  function remember(from, to, via) {
+    const places = load(K_PLACES).filter(p => !same(p, from) && !same(p, to) && !same(p, via));
+    for (const p of [via, to, from]) if (p && !p.gps) places.unshift({ ...slim(p), t: Date.now() });
     save(K_PLACES, places.slice(0, 15));
     const key = p => p.gps ? "gps" : `${p.lat.toFixed(4)},${p.lon.toFixed(4)}`;
-    const trips = load(K_TRIPS).filter(t => !(key(t.from) === key(from) && key(t.to) === key(to)));
-    trips.unshift({ from: slim(from), to: slim(to), t: Date.now() });
+    const trips = load(K_TRIPS).filter(t => !(key(t.from) === key(from) && key(t.to) === key(to) && (t.via ? key(t.via) : "") === (via ? key(via) : "")));
+    trips.unshift({ from: slim(from), to: slim(to), ...(via ? { via: slim(via) } : {}), t: Date.now() });
     save(K_TRIPS, trips.slice(0, 12));
     setHist(false);
   }
@@ -121,11 +121,12 @@ window.Saved = (() => {
       const d = document.createElement("div");
       d.className = "hist";
       const when = new Date(t.t).toLocaleString(I18N.locale, { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
-      d.innerHTML = `<span>${esc(placeName(t.from))} → <b>${esc(placeName(t.to))}</b></span><small>${when}</small>`;
+      d.innerHTML = `<span>${esc(placeName(t.from))} → ${t.via ? esc(placeName(t.via)) + " → " : ""}<b>${esc(placeName(t.to))}</b></span><small>${when}</small>`;
       d.onclick = () => {
         setHist(false);
         if (t.from.gps) useGps(); else setPlace("from", { ...t.from });
         setPlace("to", { ...t.to });
+        setVia(!!t.via, t.via && { ...t.via });
         search();
       };
       list.append(d);

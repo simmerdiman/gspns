@@ -8,7 +8,7 @@ window.Compass = (() => {
   const rad = Math.PI / 180;
   const norm = a => ((a % 360) + 360) % 360;
   const diff = (a, b) => ((a - b + 540) % 360) - 180;       // a - b, -180..180
-  let value = null, at = 0, offset = null, listening = false, granted = false, refused = false;
+  let value = null, at = 0, offset = null, listening = false, granted = false, refused = false, hook = null;
 
   // Direction the phone points to, from its rotation angles. Uses the top edge and the back of the phone
   // together, so it holds from lying flat to being held upright.
@@ -35,6 +35,7 @@ window.Compass = (() => {
     const turn = screen.orientation ? screen.orientation.angle : window.orientation || 0;
     value = norm(h + DECL + turn);
     at = Date.now();
+    if (hook) hook(value);
   }
 
   function listen() {
@@ -59,7 +60,9 @@ window.Compass = (() => {
     listening = false;
     value = null;
   }
-  return { request, stop, needsTap, refused: () => refused, norm, diff, heading: () => (value !== null && Date.now() - at < 3000 ? value : null) };
+  // on the bus GPS gives the direction: the sensors rest until the next walk
+  const pause = on => { if (on) stop(); else if (granted) listen(); };
+  return { request, stop, pause, onTurn: f => { hook = f; }, needsTap, refused: () => refused, norm, diff, heading: () => (value !== null && Date.now() - at < 3000 ? value : null) };
 })();
 
 // ---------------------------------------------------------------- the turning map
@@ -71,7 +74,7 @@ window.Nav = (() => {
   const view = () => VIEWS[houses ? "tilt" : "flat"][riding ? "ride" : "walk"];
   let m = null, on = false, want = false, auto = true, riding = false;
   let arrow = null, dest = null, bus = null, data = null, styleKey = "";
-  let raf = 0, last = 0, cam = null, touching = 0, pinch = false, userZoom = null;
+  let raf = 0, last = 0, drawn = null, cam = null, touching = 0, pinch = false, userZoom = null;
   let head = null, lastGps = null, moveFrom = null, padKey = "";
 
   // every trip opens in 2D; 3D is switched on with the button (it costs battery). The button says what it switches to.
@@ -85,6 +88,7 @@ window.Nav = (() => {
   btn3d.onclick = () => {
     set3d(!houses);
     userZoom = null;
+    wake();
     if (m && !auto) m.easeTo({ pitch: view().pitch, duration: 500 });      // following: the camera loop does it smoothly
   };
 
@@ -112,15 +116,15 @@ window.Nav = (() => {
     document.body.classList.add("nav3d");
     m.resize();
     restyle();
-    cancelAnimationFrame(raf);
-    last = 0;
-    raf = requestAnimationFrame(frame);
+    drawn = null;
+    wake();
     return true;
   }
 
   function close() {
     want = on = false;
     cancelAnimationFrame(raf);
+    raf = 0;
     document.body.classList.remove("nav3d");
     setBus(null);
     head = lastGps = moveFrom = null;
@@ -130,6 +134,7 @@ window.Nav = (() => {
   function create(style, k) {
     styleKey = k;
     m = new maplibregl.Map({ container: "nav-map", style, center: [19.8452, 45.2551], zoom: 15, pitch: view().pitch, maxPitch: 65,
+      pixelRatio: Math.min(window.devicePixelRatio || 1, 2),        // 3x screens: less than half the pixels to draw, looks the same
       attributionControl: false, fadeDuration: 0 });
     m.on("style.load", addLayers);
     // one finger moves the map freely; two fingers only change the zoom and the map keeps following
@@ -140,16 +145,18 @@ window.Nav = (() => {
       if (touching) return;
       if (pinch && auto) keepZoom();
       pinch = false;
+      drawn = null;
+      wake();
     };
     box.addEventListener("touchend", end, { passive: true });
     box.addEventListener("touchcancel", end, { passive: true });
-    box.addEventListener("wheel", () => { if (auto) { touching = 1; clearTimeout(box._w); box._w = setTimeout(() => { touching = 0; keepZoom(); }, 350); } }, { passive: true });
+    box.addEventListener("wheel", () => { if (auto) { touching = 1; clearTimeout(box._w); box._w = setTimeout(() => { touching = 0; keepZoom(); drawn = null; wake(); }, 350); } }, { passive: true });
     m.on("dragstart", e => { if (e.originalEvent && !pinch) free(); });
     m.on("rotatestart", e => { if (e.originalEvent && !pinch) free(); });
   }
   function keepZoom() { userZoom = m.getZoom(); if (cam) cam.zoom = userZoom; }
   function free() { auto = false; document.body.classList.add("nav-free"); }
-  function follow() { auto = true; userZoom = null; cam = null; document.body.classList.remove("nav-free"); }
+  function follow() { auto = true; userZoom = null; cam = null; wake(); document.body.classList.remove("nav-free"); }
 
   async function restyle() {
     if (!m || !on || key() === styleKey) return;
@@ -236,6 +243,8 @@ window.Nav = (() => {
       moveFrom = { lat: p.lat, lon: p.lon };
     }
     if (g !== null) lastGps = { h: g, fast, t: Date.now() };
+    Compass.pause(riding && !!lastGps);
+    wake();
   }
   function heading() {
     const c = Compass.heading();
@@ -252,11 +261,24 @@ window.Nav = (() => {
     return { top: Math.round(top + room * 0.45), bottom: Math.round(bottom + Math.min(20, room * 0.05)), left: 0, right: 0 };
   }
 
-  function frame(now) {
-    if (!on) return;
+  // The loop runs only while something moves and draws only what can be seen; then it sleeps until
+  // the compass, GPS, a finger or a button wakes it. This is what keeps the battery alive on a long trip.
+  function wake() {
+    if (!on || raf) return;
+    last = 0;
     raf = requestAnimationFrame(frame);
+  }
+  Compass.onTurn(() => {
+    if (raf || !on) return;
+    const h = heading();
+    if (h !== null && (head === null || Math.abs(diff(h, head)) > 1.5)) wake();
+  });
+
+  function frame(now) {
+    raf = 0;
+    if (!on) return;
+    if (last && now - last < 25) { raf = requestAnimationFrame(frame); return; }      // never more than ~30 pictures a second
     const dt = last ? (now - last) / 1000 : 0.03;
-    if (dt < 0.025) return;                                  // about 30 pictures a second is enough and saves the battery
     last = now;
     const p = me.pos;
     if (!p) { if (!cam && data) overview(); return; }
@@ -265,7 +287,7 @@ window.Nav = (() => {
     const v = view(), zoom = userZoom === null ? v.zoom : userZoom;
     const first = !cam || cam.over;
     if (first) cam = { lat: p.lat, lon: p.lon, brg: head || 0, zoom, pitch: v.pitch };
-    const old = { ...cam }, ease = T => 1 - Math.exp(-Math.min(dt, 0.5) / T);
+    const ease = T => 1 - Math.exp(-Math.min(dt, 0.5) / T);
     if (Planner.dist(cam.lat, cam.lon, p.lat, p.lon) > 400) { cam.lat = p.lat; cam.lon = p.lon; }
     const kp = ease(0.6), kb = ease(0.16), kz = ease(0.5);
     cam.lat += (p.lat - cam.lat) * kp;
@@ -277,14 +299,21 @@ window.Nav = (() => {
     if (!arrow) arrow = new maplibregl.Marker({ element: el("nav-arrow", '<svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="21"/><path d="M24 9 35 36 24 30 13 36z"/></svg>'),
       rotationAlignment: "map", pitchAlignment: "map" }).setLngLat([cam.lon, cam.lat]).addTo(m);
     arrow.getElement().classList.toggle("nodir", head === null);
-    arrow.setLngLat([cam.lon, cam.lat]).setRotation(cam.brg);
 
-    if (!auto || touching) return;
+    const left = Planner.dist(cam.lat, cam.lon, p.lat, p.lon);
+    if (left > 0.1 || (head !== null && Math.abs(diff(head, cam.brg)) > 0.2) || Math.abs(zoom - cam.zoom) > 0.003 || Math.abs(v.pitch - cam.pitch) > 0.1)
+      raf = requestAnimationFrame(frame);                    // not there yet: go on, otherwise sleep
+
+    // a shift under half a point or a quarter of a degree cannot be seen: wait until it adds up
     const pad = padding(), pk = `${pad.top}|${pad.bottom}`;
-    const still = !first && pk === padKey && Math.abs(diff(cam.brg, old.brg)) < 0.05 && Math.abs(cam.zoom - old.zoom) < 0.001 &&
-      Math.abs(cam.pitch - old.pitch) < 0.02 && Planner.dist(cam.lat, cam.lon, old.lat, old.lon) < 0.02;
-    if (still) return;
+    const metre = Math.pow(2, cam.zoom) / (78271.5 * Math.cos(cam.lat * Math.PI / 180));        // points on the screen
+    if (drawn && !first && pk === padKey && drawn.auto === auto && Planner.dist(cam.lat, cam.lon, drawn.lat, drawn.lon) * metre < (riding ? 1 : 0.6) &&
+      Math.abs(diff(cam.brg, drawn.brg)) < 0.25 && Math.abs(cam.zoom - drawn.zoom) < 0.003 && Math.abs(cam.pitch - drawn.pitch) < 0.1) return;
+    arrow.setLngLat([cam.lon, cam.lat]).setRotation(cam.brg);
+    if (touching) return;
+    drawn = { ...cam, auto };
     padKey = pk;
+    if (!auto) return;
     m.jumpTo({ center: [cam.lon, cam.lat], bearing: cam.brg, zoom: cam.zoom, pitch: cam.pitch, padding: pad });
   }
 
@@ -299,5 +328,5 @@ window.Nav = (() => {
 
   I18N.onChange(restyle);
   if (window.Theme) Theme.onChange(restyle);
-  return { open, close, draw, setBus, onFix, follow, active: () => on, state: () => ({ on, auto, riding, head, cam, map: m }) };
+  return { open, close, draw, setBus, onFix, follow, wake, active: () => on, state: () => ({ on, auto, riding, head, cam, map: m }) };
 })();

@@ -60,7 +60,7 @@ window.Follow = (() => {
   // ---------------------------------------------------------- start / stop / persist
   function start(j, plan) {
     Compass.request();                            // iPhone allows asking for the compass only right in the tap
-    st = { j, plan: { from: plan.from, to: plan.to, date: +plan.date }, built: net.data.built,
+    st = { j, plan: { from: plan.from, to: plan.to, date: +plan.date, next: plan.next ? { to: plan.next.to } : null }, built: net.data.built,
       leg: 0, prog: -Infinity, auto: true, alerted: {}, started: Date.now() };
     unlockAudio();
     begin();
@@ -73,7 +73,7 @@ window.Follow = (() => {
     $("plan-view").hidden = true;
     $("follow-view").hidden = false;
     clearInterval(timer);
-    timer = setInterval(update, 3000);
+    timer = setInterval(() => { if (!document.hidden) update(); }, 3000);
     lastDrawKey = "";
     map.invalidateSize();
     update();
@@ -102,8 +102,12 @@ window.Follow = (() => {
     if (phone()) View.set(lastPlan ? "results" : "search");
   }
 
+  let savedKey = "", savedAt = 0;
   function persist() {
     if (!st) return;
+    const k = `${st.started}|${st.leg}|${Math.floor(st.prog + 0.05)}|${st.manual}`;       // at a new stop or step, otherwise now and then
+    if (k === savedKey && Date.now() - savedAt < 30000) return;
+    savedKey = k; savedAt = Date.now();
     try { localStorage.setItem(K, JSON.stringify({ ...st, prog: Number.isFinite(st.prog) ? st.prog : null })); } catch { /* full */ }
   }
 
@@ -219,6 +223,7 @@ window.Follow = (() => {
     pollLive();
     renderCard(fix);
     redraw();
+    Nav.wake();
   }
 
   function stopsAhead(l) {
@@ -246,6 +251,7 @@ window.Follow = (() => {
         html = there ? `<div class="big ok">${T("arrived")}</div><div>${esc(target)}</div>`
           : `<div class="big">${T("toDest", { d: d !== null ? fmtDist(d * 1.2) : "" })}</div><div>${esc(target)}</div>
              <div class="sub">${T("walkApprox", { m: mins((d !== null ? d * 1.3 : (l.realM || l.m * 1.3)) / 1.25) })}</div>`;
+        if (st.plan.next) html += `<button type="button" class="onward">${T("onward")}<small>${esc(placeName(st.plan.next.to))}</small></button>`;
       } else {
         const P = next && next.type === "ride" ? net.pats[next.p] : null;
         const wait = P ? next.dep - now : null;
@@ -279,7 +285,8 @@ window.Follow = (() => {
       list = stopsAhead(l).map(s => `<div data-stop="${s.i}" class="st ${s.passed ? "passed" : ""} ${s.i === l.to ? "exit" : ""} ${s.i === l.from ? "board" : ""}">
           <span class="t">${s.i === l.from && l.from === 0 ? "" : "~"}${fmt(s.t)}</span><span class="n">${esc(s.name)}</span></div>`).join("");
     }
-    card.innerHTML = `<button type="button" class="card-x" aria-label="${T("finish")}"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>${html}<div class="meta">${step} · ${T("arriveAt", { t: fmt(st.j.arrive) })}${fix && fix.acc < 60 ? "" : ` · <span class="warn">${fix ? gps : T("noGps")}</span>`}${l.type === "walk" && Compass.needsTap() ? ` · <span class="warn">${T(Compass.refused() ? "compassRefused" : "noCompass")}</span>` : ""}</div>`;
+    const cardHtml = `<button type="button" class="card-x" aria-label="${T("finish")}"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>${html}<div class="meta">${step} · ${T("arriveAt", { t: fmt(st.j.arrive) })}${fix && fix.acc < 60 ? "" : ` · <span class="warn">${fix ? gps : T("noGps")}</span>`}${l.type === "walk" && Compass.needsTap() ? ` · <span class="warn">${T(Compass.refused() ? "compassRefused" : "noCompass")}</span>` : ""}</div>`;
+    if (card._html !== cardHtml) card.innerHTML = card._html = cardHtml;             // untouched when nothing changed
     const box = $("follow-legs");
     box.classList.toggle("manual", !fix);
     if (list) {
@@ -293,7 +300,8 @@ window.Follow = (() => {
       if (rows.dataset.html !== list) { rows.innerHTML = list; rows.dataset.html = list; }
       requestAnimationFrame(() => placeMark(wrap, l));
     } else {
-      box.innerHTML = `<div class="legs-all">${legs().map((x, i) => `<div data-leg="${i}" class="${i === st.leg ? "cur" : i < st.leg ? "done" : ""}">${legHtml(x, st.plan)}</div>`).join("")}</div>`;
+      const all = `<div class="legs-all">${legs().map((x, i) => `<div data-leg="${i}" class="${i === st.leg ? "cur" : i < st.leg ? "done" : ""}">${legHtml(x, st.plan)}</div>`).join("")}</div>`;
+      if (box._html !== all || !box.querySelector(".legs-all")) box.innerHTML = box._html = all;
     }
     // keep the next stop in view inside the bottom sheet
     const nextEl = $("follow-legs").querySelector(".st:not(.passed), .cur");
@@ -354,7 +362,9 @@ window.Follow = (() => {
   }
 
   // the card's (x) ends the trip; a step in the sheet's step list can be chosen by hand if GPS got it wrong
-  $("follow-card").addEventListener("click", e => { if (e.target.closest(".card-x")) stop(); });
+  $("follow-card").addEventListener("click", e => { if (e.target.closest(".card-x")) stop();
+    else if (e.target.closest(".onward")) { const p = st.plan; stop(); nextStage(p.to, p.next.to); }
+  });
   $("follow-legs").addEventListener("click", e => {
     if (!st || freshFix()) return;          // with working GPS the app decides where you are; by hand only without GPS
     const row = e.target.closest("[data-leg]");

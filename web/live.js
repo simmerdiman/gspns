@@ -23,6 +23,10 @@ window.Live = (() => {
     return p;
   }
 
+  const sameLine = (a, b) => { const x = base(a), y = base(b); return x === y || x.replace(/[^0-9]/g, "") === y; };
+  const sameHead = (head, t) => { const h = fold(head), x = fold(t); return !x || x.includes(h) || h.includes(x.slice(-8)); };
+  const at = s => { const id = station(s); return URL_ && id ? buses(id) : Promise.resolve([]); };      // every bus coming to a stop
+
   // the live bus for a ride leg: same line (any of the grouped lines), heading the same way, nearest to the plan
   async function forLeg(l, plan) {
     if (!URL_ || !l || l.type !== "ride") return null;
@@ -52,5 +56,5 @@ window.Live = (() => {
     return `<span class="live ${r.live ? "gps" : ""}">${r.live ? '<i class="dot"></i>' : ""}${m <= 0 ? T("liveNow") : T("inMin", { m })}</span>`;
   }
 
-  return { forLeg, badge, enabled: () => !!URL_ };
+  return { forLeg, badge, at, sameLine, sameHead, enabled: () => !!URL_ };
 })();

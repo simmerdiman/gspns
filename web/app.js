@@ -3,7 +3,7 @@
 const $ = id => document.getElementById(id);
 const COLORS = ["#2f6fdd", "#d9480f", "#2b8a3e", "#ae3ec9", "#c92a2a", "#1098ad", "#e67700", "#5f3dc4"];
 let net = null, status = null;
-const place = { from: null, to: null };      // {name, lat, lon, gps?}
+const place = { from: null, via: null, to: null };      // {name, lat, lon, gps?}
 let lastPlan = null, selected = 0;
 
 // ---------------------------------------------------------------- helpers
@@ -83,7 +83,7 @@ const Base = (() => {
       const s = await style(dark);
       if (k !== key) return;
       if (layer && layer.getMaplibreMap) layer.getMaplibreMap().setStyle(s);
-      else { if (layer) map.removeLayer(layer); layer = L.maplibreGL({ style: s }).addTo(map); credits.setText(ATTR); }
+      else { if (layer) map.removeLayer(layer); layer = L.maplibreGL({ style: s, pixelRatio: Math.min(window.devicePixelRatio || 1, 2) }).addTo(map); credits.setText(ATTR); }
     } catch (e) {
       key = "";
       if (!layer) layer = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap" }).addTo(map);
@@ -99,12 +99,16 @@ const Base = (() => {
 function drawPins() {
   pinLayer.clearLayers();
   if (place.from && !place.from.gps) L.marker([place.from.lat, place.from.lon], { icon: pinIcon("🟢") }).addTo(pinLayer).bindTooltip(`${T("from")}: ${place.from.name}`);
+  if (viaOn() && place.via) L.marker([place.via.lat, place.via.lon], { icon: pinIcon("🟠") }).addTo(pinLayer).bindTooltip(place.via.name);
   if (place.to) L.marker([place.to.lat, place.to.lon], { icon: pinIcon("📍") }).addTo(pinLayer).bindTooltip(`${T("to")}: ${place.to.name}`);
 }
 
 map.on("click", e => {
   if (window.Follow && Follow.active()) return;
   if (phone() && View.cur !== "pick") return;          // on a phone points are chosen only in the map screen
+  const stop = Stops.hit(e.containerPoint);
+  if (stop >= 0) { map.closePopup(); Stops.open(stop); return; }
+  Stops.close();
   const { lat, lng } = e.latlng;
   const div = document.createElement("div");
   div.className = "map-pick";
@@ -131,21 +135,40 @@ async function reverseName(which) {
 
 // ---------------------------------------------------------------- live position
 // watchPosition with high accuracy: the browser sends a fix every 1-2 s while the page is open.
-const me = { pos: null, watchId: null, dot: null, ring: null, waiters: [] };
+const me = { pos: null, watchId: null, dot: null, ring: null, waiters: [], since: 0, denied: false };
 
-function startWatch() {
-  if (me.watchId !== null || !navigator.geolocation) return;
+function startWatch(asked) {
+  if (me.watchId !== null || !navigator.geolocation || (me.denied && !asked)) return;
+  me.since = Date.now();
   me.watchId = navigator.geolocation.watchPosition(onPos, err => {
     if (err.code === 1) {           // permission denied: no point in watching
       navigator.geolocation.clearWatch(me.watchId);
       me.watchId = null;
+      me.denied = true;
       msg(T("geoDenied"), true);
     }
   }, { enableHighAccuracy: true, maximumAge: 0, timeout: 30000 });
 }
 
+// GPS costs a lot of battery: it stays on during a trip and while my dot is on the visible map.
+// On the other screens one good fix is enough, and nothing runs while the app is in the background.
+const tripOn = () => !!window.Follow && Follow.active();
+const mapShown = () => !phone() || View.cur === "route" || View.cur === "pick";
+function restWatch() {
+  if (me.watchId === null || tripOn() || (!document.hidden && mapShown())) return;
+  if (!document.hidden && !(me.pos && me.pos.t >= me.since - 2000 && me.pos.acc <= 30) && Date.now() - me.since < 20000) return;
+  navigator.geolocation.clearWatch(me.watchId);
+  me.watchId = null;
+}
+setInterval(restWatch, 5000);
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) restWatch();
+  else if (tripOn() || mapShown() || (place.from && place.from.gps)) startWatch();
+});
+
 function onPos(p) {
   const c = p.coords;
+  me.denied = false;
   const fix = { lat: c.latitude, lon: c.longitude, acc: c.accuracy || 50, t: p.timestamp || Date.now(),
     speed: c.speed, heading: c.heading };
   // a much worse fix right after a good one is usually a cell/wifi jump: skip it
@@ -162,6 +185,7 @@ function onPos(p) {
   if (place.from && place.from.gps) { place.from.lat = sm.lat; place.from.lon = sm.lon; }
   me.waiters.splice(0).forEach(f => f(sm));
   if (window.Follow) Follow.onPos(sm);
+  restWatch();
 }
 
 // Smoothing: a simple Kalman filter per coordinate. Each fix moves the estimate by its weight:
@@ -209,6 +233,7 @@ let glide = null;
 function glideTo(p) {
   const from = me.dot.getLatLng(), to = L.latLng(p.lat, p.lon), r0 = me.ring.getRadius(), t0 = performance.now(), D = 900;
   if (glide) cancelAnimationFrame(glide);
+  if (window.Nav && Nav.active()) { glide = null; me.dot.setLatLng(to); me.ring.setLatLng(to).setRadius(p.acc); return; }     // this map is hidden now
   const step = now => {
     const k = Math.min(1, (now - t0) / D), e = 1 - Math.pow(1 - k, 3);
     const ll = L.latLng(from.lat + (to.lat - from.lat) * e, from.lng + (to.lng - from.lng) * e);
@@ -220,8 +245,8 @@ function glideTo(p) {
 }
 
 function waitFix(ms) {
-  if (me.pos && Date.now() - me.pos.t < 120000) return Promise.resolve(me.pos);
-  startWatch();
+  if (me.pos && Date.now() - me.pos.t < 60000) return Promise.resolve(me.pos);
+  startWatch(ms > 1);
   return new Promise(res => {
     me.waiters.push(res);
     setTimeout(() => res(me.pos), ms);
@@ -229,7 +254,7 @@ function waitFix(ms) {
 }
 
 function useGps() {
-  startWatch();
+  startWatch(true);
   setPlace("from", { name: T("myLoc"), gps: true, lat: me.pos ? me.pos.lat : 0, lon: me.pos ? me.pos.lon : 0 });
 }
 
@@ -246,7 +271,7 @@ function renderPick() {
   $("pick-go").disabled = !(place.from && place.to);
 }
 $("me").onclick = () => {
-  startWatch();
+  startWatch(true);
   if (window.Follow && Follow.active()) Follow.recenter();
   if (me.pos) map.setView([me.pos.lat, me.pos.lon], Math.max(map.getZoom(), 16));
   else waitFix(10000).then(p => p && map.setView([p.lat, p.lon], 16));
@@ -273,12 +298,22 @@ document.querySelectorAll(".clr").forEach(btn => {
     place[which] = null;
     $(which).value = "";
     clrSync(which);
+    if (which === "via") { setVia(false); drawPins(); return; }
     drawPins();
     if (which === "to" && window.Saved) Saved.updateStar();
     $(which).focus();
     if (window.Saved) Saved.suggest(which);
   });
 });
+
+// one place on the way: an extra field between "from" and "to"
+const viaOn = () => $("form").classList.contains("has-via");
+function setVia(on, p) {
+  $("form").classList.toggle("has-via", on);
+  if (!on || p) { place.via = p || null; $("via").value = placeName(p); }
+  hideSugg("via");
+}
+$("via-add").onclick = () => { setVia(true); $("via").focus(); };
 
 const describe = r => r.stop ? `🚏 ${T("busStop")}` : [r.near ? T("nearNum", { n: r.near }) : "", r.full].filter(Boolean).join(" · ");
 
@@ -334,7 +369,7 @@ async function liveSuggest(which) {
   } catch { /* places.json not loaded yet */ }
 }
 
-for (const which of ["from", "to"]) {
+for (const which of ["from", "via", "to"]) {
   const inp = $(which), ul = $(which + "-sugg");
   inp.addEventListener("input", () => {
     place[which] = null;
@@ -356,7 +391,7 @@ for (const which of ["from", "to"]) {
 }
 // a tap anywhere outside a field and its list closes the list
 document.addEventListener("pointerdown", e => {
-  for (const which of ["from", "to"]) {
+  for (const which of ["from", "via", "to"]) {
     if (!e.target.closest(`#${which}, #${which}-sugg`)) hideSugg(which);
   }
 });
@@ -368,16 +403,22 @@ $("swap").onclick = () => {
   if (window.Saved) Saved.updateStar();
 };
 
-$("when-mode").onchange = () => {
-  const on = $("when-mode").value === "dep";
-  $("when").hidden = !on;
-  if (on && !$("when").value) {
-    const d = new Date(Date.now() - new Date().getTimezoneOffset() * 60000);
-    $("when").value = d.toISOString().slice(0, 16);
-  }
-};
+// departure time: the phone's own picker lies invisibly over the button; empty = now
+function whenSync() {
+  const v = $("when").value, d = v ? new Date(v) : null;
+  $("when-mode").value = v ? "dep" : "now";
+  $("when-tool").classList.toggle("set", !!v);
+  if (!v) { $("when-txt").textContent = T("now"); return; }
+  const days = Math.round((new Date(d).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / 864e5);
+  const day = days === 0 ? T("today") : days === 1 ? T("tomorrow") : d.toLocaleDateString(I18N.locale, { day: "2-digit", month: "2-digit" });
+  $("when-txt").textContent = `${day}, ${v.slice(11, 16)}`;
+}
+$("when").addEventListener("input", whenSync);
+$("when").addEventListener("change", whenSync);
+$("when").addEventListener("click", () => { try { $("when").showPicker(); } catch { /* the browser opens it itself */ } });
+$("when-x").onclick = () => { $("when").value = ""; whenSync(); };
 
-$("form").onsubmit = ev => { ev.preventDefault(); hideSugg("from"); hideSugg("to"); document.activeElement.blur(); search(); };
+$("form").onsubmit = ev => { ev.preventDefault(); for (const w of ["from", "via", "to"]) hideSugg(w); document.activeElement.blur(); search(); };
 
 // ---------------------------------------------------------------- search
 // silent = automatic refresh: same places, new "now", keep the selected option and the map view.
@@ -394,20 +435,28 @@ async function search(silent = false) {
   }
   const to = place.to || (silent ? null : await geocode("to"));
   if (!to) { if (!silent && !$("to").value.trim()) msg(T("needTo"), true); return; }
+  let via = null;
+  if (viaOn()) {
+    if (!silent && !$("via").value.trim()) setVia(false);              // left empty: a normal trip
+    else if (!(via = place.via || (silent ? null : await geocode("via")))) return;
+  }
+  const target = via || to;
   const when = $("when-mode").value === "dep" && $("when").value ? new Date($("when").value) : new Date();
   if (!silent) { msg(T("routing")); await new Promise(r => setTimeout(r, 10)); }
   const prevKey = !lastPlan ? null : selected < 0 ? "walk" : lastPlan.journeys[selected] ? journeyKey(lastPlan.journeys[selected]) : null;
-  const plan = net.plan({ lat: from.lat, lon: from.lon }, { lat: to.lat, lon: to.lon }, when);
-  plan.from = { ...from }; plan.to = { ...to };
+  const plan = net.plan({ lat: from.lat, lon: from.lon }, { lat: target.lat, lon: target.lon }, when);
+  plan.from = { ...from }; plan.to = { ...target };
+  plan.next = via ? { to: { ...to } } : null;                         // the second part starts from the place on the way
   groupJourneys(plan);
   lastPlan = plan;
   streetWalks(plan);
+  if (via) plan.journeys.length = Math.min(3, plan.journeys.length);       // keep the second part in sight
   selected = 0;
   if (silent && prevKey) reselect(prevKey);
   render();
   planMsg();
   if (!silent) {
-    if (window.Saved) Saved.remember(from, to);
+    if (window.Saved) Saved.remember(from, to, via);
     if (phone() && (plan.journeys.length || plan.walk.sec <= 45 * 60)) View.set("results");
     fitAll();
   }
@@ -417,6 +466,40 @@ async function search(silent = false) {
     if (streetWalks(plan)) { reselect(key); render(); }
   }).catch(() => {});
 }
+// the way on after the place on the way, as if one left right after arriving; the real bus is chosen by nextStage()
+function secondPart(plan) {
+  const j = currentJourney(), n = plan.next, at = j.arrive;
+  if (!n.plan || n.at !== at) {
+    const p = net.plan({ lat: plan.to.lat, lon: plan.to.lon }, { lat: n.to.lat, lon: n.to.lon }, new Date(+plan.date + at * 1000));
+    p.from = plan.to; p.to = n.to;
+    groupJourneys(p);
+    streetWalks(p);
+    n.plan = p; n.at = at;
+  }
+  const p = n.plan, b = p.journeys[0];
+  const walk = p.walk.sec <= 45 * 60 && (!b || p.walk.sec <= b.arrive - at);
+  if (!b && !walk) return null;
+  const sec = walk ? p.walk.sec : b.arrive - b.depart;
+  return { walk, sec, j: b, total: j.arrive - j.depart + sec };
+}
+function secondHtml(plan) {
+  const s = secondPart(plan);
+  const how = !s ? T("noRoute") : s.walk ? `🚶 ${T("onFoot")}` : s.j.legs.filter(l => l.type === "ride").map(lineChips).join(" › ");
+  const next = s && !s.walk ? [s.j.legs.find(l => l.type === "ride").dep, ...(s.j.more || [])].map(t => fmt(t)).join(", ") : "";
+  return `<div class="part">${T("partNext", { p: `<b>${esc(plan.next.to.name)}</b>` })}</div>
+    <div class="second"><div class="top"><span class="chips">${how}</span>${s ? `<span class="dur">${mins(s.sec)} ${T("min")}</span>` : ""}</div>
+    ${next ? `<div class="more">${T("nearest", { t: next })}</div><small>${T("partNote")}</small>` : ""}</div>
+    ${s ? `<div class="via-total">${T("viaTotal", { m: mins(s.total) })}</div>` : ""}`;
+}
+// done at the place on the way: search again from here and now
+function nextStage(at, to) {
+  setVia(false);
+  $("when").value = ""; whenSync();
+  if (me.pos && Date.now() - me.pos.t < 60000) useGps(); else setPlace("from", { ...at });
+  setPlace("to", { ...to });
+  search();
+}
+
 function reselect(key) {
   if (key === "walk") { selected = -1; return; }
   const i = lastPlan.journeys.findIndex(j => journeyKey(j) === key);
@@ -467,9 +550,9 @@ function planMsg() {
   msg(n ? T("planInfo", { day: T("day" + lastPlan.dayType), from: fmtDate(lastPlan.validFrom), time }) : T("noRoute"), !n);
 }
 
-// "Now" results follow the clock: refresh every 30 s and whenever the app comes back to the screen
+// "Now" results follow the clock while they are on the screen, and whenever the app comes back to it
 setInterval(() => {
-  if (document.hidden || !lastPlan || $("when-mode").value !== "now" || (window.Follow && Follow.active())) return;
+  if (document.hidden || !lastPlan || (phone() && (View.cur === "search" || View.cur === "pick")) || $("when-mode").value !== "now" || (window.Follow && Follow.active())) return;
   search(true);
 }, 30000);
 document.addEventListener("visibilitychange", () => {
@@ -487,6 +570,7 @@ function render() {
   if (!lastPlan) return;
   const { journeys, walk } = lastPlan;
   const now = Date.now() / 1000 - (+lastPlan.date) / 1000;
+  if (lastPlan.next) box.insertAdjacentHTML("beforeend", `<div class="part">${T("partTo", { p: `<b>${esc(lastPlan.to.name)}</b>` })}</div>`);
   journeys.forEach((j, idx) => {
     const div = document.createElement("div");
     div.className = "opt" + (idx === selected ? " sel" : "");
@@ -521,6 +605,7 @@ function render() {
     box.append(div);
   }
   if (selected < 0 && walk.sec > 45 * 60) selected = 0;
+  if (lastPlan.next && currentJourney()) box.insertAdjacentHTML("beforeend", secondHtml(lastPlan));
   drawJourney(currentJourney());
   renderHead();
   renderRoute();
@@ -539,11 +624,14 @@ const View = {
     document.body.classList.remove("v-search", "v-results", "v-route", "v-pick");
     if (v === "pick") { routeLayer.clearLayers(); renderPick(); }
     document.body.classList.add("v-" + v);
-    if (v !== "search") { hideSugg("from"); hideSugg("to"); }
+    if (v !== "search") for (const w of ["from", "via", "to"]) hideSugg(w);
+    Stops.close();
+    if (mapShown()) startWatch(); else restWatch();
     if (window.Saved) Saved.closeHist && Saved.closeHist();
     renderRoute();
     setTimeout(() => {
       map.invalidateSize();
+      Stops.draw();
       if (v === "route") fitAll();
       if (v === "pick") {
         const pins = []; pinLayer.eachLayer(l => pins.push(l.getLatLng()));
@@ -559,8 +647,8 @@ $("route-back").onclick = () => View.set("results");
 
 function renderHead() {
   if (!lastPlan) return;
-  $("rh-route").textContent = `${placeName(lastPlan.from)} → ${placeName(lastPlan.to)}`;
-  $("rh-when").textContent = $("when-mode").value === "now" ? T("now") : `${T("depAt")} ${$("when").value.replace("T", " ")}`;
+  $("rh-route").textContent = [lastPlan.from, lastPlan.to, lastPlan.next && lastPlan.next.to].filter(Boolean).map(placeName).join(" → ");
+  $("rh-when").textContent = $("when-mode").value === "now" ? T("now") : $("when-txt").textContent;
 }
 
 function renderRoute() {
@@ -572,15 +660,15 @@ function renderRoute() {
     ? `<div class="rs-times">🚶 ${T("onFoot")} · ${mins(j.legs[0].sec)} ${T("min")}</div><div class="rs-sub">${fmtDist(j.legs[0].realM ?? j.legs[0].m)}</div>`
     : `<div class="rs-times">${fmt(j.depart)} → ${fmt(j.arrive)} <span>${mins(j.arrive - j.depart)} ${T("min")}</span></div>
        <div class="rs-sub">${rides.map(lineChips).join(" › ")} · ${tr ? `${tr} ${I18N.plural(tr, "transfers")}` : T("direct")}</div>`;
-  $("route-legs").innerHTML = j.walkOnly ? "" : j.legs.map(l => legHtml(l)).join("");
+  $("route-legs").innerHTML = (j.walkOnly ? "" : j.legs.map(l => legHtml(l)).join("")) + (lastPlan.next ? secondHtml(lastPlan) : "");
   liveRoute(j);
-  $("route-go").hidden = !!j.walkOnly;
-  $("route-go").textContent = T("go");
+  $("route-go").hidden = !!j.walkOnly && !lastPlan.next;
+  $("route-go").textContent = T(j.walkOnly ? "onward" : "go");
   requestAnimationFrame(() => {
     document.documentElement.style.setProperty("--route-h", $("route-sheet").offsetHeight + "px");
   });
 }
-$("route-go").onclick = () => { const j = currentJourney(); if (j && !j.walkOnly) Follow.start(j, lastPlan); };
+$("route-go").onclick = () => { const j = currentJourney(); if (!j) return; if (!j.walkOnly) Follow.start(j, lastPlan); else if (lastPlan.next) nextStage(lastPlan.to, lastPlan.next.to); };
 
 // ---------------------------------------------------------------- live arrivals (live.js)
 // options: the first bus of each option; route view: every bus of the chosen option
@@ -757,6 +845,7 @@ fetch("ad.json", { cache: "no-cache" }).then(r => r.json()).then(a => { adData =
 I18N.onChange(() => {
   renderAd();
   if (place.from && place.from.gps) $("from").value = T("myLoc");
+  whenSync();
   renderFoot();
   if (lastPlan) { render(); planMsg(); }
   drawPins();
@@ -781,6 +870,8 @@ async function load() {
   msg("");
   Geo.load().catch(() => {});            // address book in the background
   if (window.Walk) Walk.load().catch(() => {});   // street network for walking directions
+  whenSync();
+  if (window.Stops) Stops.draw();
   if (!place.from) useGps();
   if (window.Follow) Follow.restore();
 }

@@ -44,10 +44,6 @@ button:active { transform: scale(.97); }
 .row button { min-width: 44px; font-size: 17px; background: var(--surface2); border-color: transparent; color: var(--accent); }
 .go-btn { background: var(--grad); border: 0; color: #fff; font-weight: 650; box-shadow: 0 4px 14px #4f46e540; }
 .go-btn:hover { filter: brightness(1.06); background: var(--grad); }
-.when { display: flex; gap: 6px; }
-.when select { flex: 1 1 auto; min-width: 0; }
-#when { display: block; width: 100%; margin-top: 8px; }
-#when[hidden] { display: none; }
 .sugg { list-style: none; margin: 4px 0 0; padding: 4px; position: absolute; left: 0; right: 0; background: var(--surface);
   border: 1px solid var(--border); border-radius: 14px; box-shadow: var(--shadow); z-index: 1000; display: none;
   max-height: min(52vh, 360px); overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; touch-action: pan-y; }
@@ -137,7 +133,7 @@ html[data-theme="dark"] .leaflet-control-attribution a { color: var(--accent); }
 html[data-theme="dark"] .leaflet-popup-content-wrapper, html[data-theme="dark"] .leaflet-popup-tip { background: var(--surface); color: var(--text); }
 
 /* home-screen app: keep content clear of the notch and home indicator */
-#panel { padding-top: max(14px, var(--top)); }
+#panel { padding-top: var(--top); }
 .leaflet-bottom { margin-bottom: env(safe-area-inset-bottom); }
 
 /* ---------------------------------------------------------------- install screen (phone browser only) */
@@ -200,7 +196,7 @@ html.gated #splash { display: none; }
    the trip card floats on top, the stop list is a bottom sheet */
 body.following #map-wrap { position: fixed; inset: 0; height: auto; }
 body.following #panel { position: fixed; top: 0; left: 0; right: 0; width: auto; height: auto; max-height: none; z-index: 1500;
-  background: transparent; border: 0; overflow: visible; pointer-events: none; padding: max(10px, var(--top)) 10px 0; }
+  background: transparent; border: 0; overflow: visible; pointer-events: none; padding: var(--top) 10px 0; }
 body.following #follow-view > * { pointer-events: auto; }
 body.following #follow-card, body.following .follow-btns { max-width: 460px; }
 body.following #follow-card { background: linear-gradient(135deg, #285aff, #7c3aed);
@@ -280,7 +276,7 @@ body.following #map-wrap, body:not(.following) #map-wrap { bottom: calc(0px - va
   display: flex; align-items: center; justify-content: center; box-shadow: 0 0 0 3px var(--surface), 0 3px 8px #4f46e566;
   transition: transform .8s cubic-bezier(.3, .7, .3, 1); z-index: 2; }
 .stops .mark svg { width: 16px; height: 16px; stroke-width: 2.6; }
-.stops.riding .mark { animation: mark-pulse 1.6s ease-in-out infinite; }
+.stops.riding .mark { animation: mark-pulse 1.6s ease-in-out 3; }
 @keyframes mark-pulse { 50% { box-shadow: 0 0 0 3px var(--surface), 0 0 0 9px #4f46e533; } }
 .stops .st { position: relative; display: flex; gap: 10px; padding: 7px 4px; font-size: 14px; align-items: baseline; }
 .stops .st::before { content: ""; position: absolute; left: -22px; top: 50%; width: 10px; height: 10px; margin-top: -5px; border-radius: 50%;
@@ -314,7 +310,7 @@ body.following #map-wrap, body:not(.following) #map-wrap { bottom: calc(0px - va
   /* 1 search and 2 options: the panel is the whole screen */
   body.v-search:not(.following) #panel, body.v-results:not(.following) #panel {
     position: fixed; inset: 0; bottom: calc(0px - var(--gap, 0px)); max-height: none; height: auto; border-radius: 0; border: 0; box-shadow: none;
-    background: var(--bg); padding-top: max(14px, var(--top)); }
+    background: var(--bg); padding-top: var(--top); }
   body.v-search:not(.following) #panel { padding-bottom: max(12px, env(safe-area-inset-bottom)); }
   body.v-results:not(.following) #panel { padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
   body.v-search #results { display: none; }
@@ -330,7 +326,7 @@ body.following #map-wrap, body:not(.following) #map-wrap { bottom: calc(0px - va
   /* 3 route on the map: summary on top, steps in a sheet at the bottom */
   body.v-route:not(.following) #panel { display: none; }
   body.v-route:not(.following) #route-top { display: flex; align-items: center; gap: 10px; position: fixed; z-index: 1300;
-    top: max(8px, var(--top)); left: 10px; right: 10px; padding: 10px 14px 10px 10px; border-radius: 18px;
+    top: var(--top); left: 10px; right: 10px; padding: 10px 14px 10px 10px; border-radius: 18px;
     background: linear-gradient(135deg, #285aff, #7c3aed); color: #fff; box-shadow: 0 10px 30px #1a1f3a40; }
   #route-top .iconbtn { background: #ffffff2e; color: #fff; }
   #route-sum { flex: 1; min-width: 0; }
@@ -370,7 +366,7 @@ body.following #map-wrap, body:not(.following) #map-wrap { bottom: calc(0px - va
 #pick-top, #pick-bottom { display: none; }
 @media (max-width: 760px) {
   body.v-pick:not(.following) #panel { display: none; }
-  body.v-pick #pick-top { display: flex; align-items: center; gap: 10px; position: fixed; z-index: 1300; top: max(8px, var(--top));
+  body.v-pick #pick-top { display: flex; align-items: center; gap: 10px; position: fixed; z-index: 1300; top: var(--top);
     left: 10px; right: 10px; padding: 10px 14px 10px 10px; border-radius: 18px; background: var(--surface); box-shadow: var(--shadow); font-size: 14px; font-weight: 600; }
   body.v-pick #pick-bottom { display: block; position: fixed; z-index: 1300; left: 0; right: 0; bottom: calc(0px - var(--gap, 0px));
     padding: 12px 14px calc(12px + env(safe-area-inset-bottom)); background: var(--surface); border-radius: 22px 22px 0 0; box-shadow: 0 -8px 28px #0003; }
@@ -436,7 +432,7 @@ body.following #follow-card { padding: 10px 52px 9px 14px; border-radius: 18px; 
 /* live arrivals */
 .live { display: inline-flex; align-items: center; gap: 5px; font-weight: 700; color: var(--ok); white-space: nowrap; }
 .live:not(.gps) { color: var(--accent); }
-.live .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 0 #17945a88; animation: live-dot 1.6s infinite; }
+.live .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 0 #17945a88; animation: live-dot 1.6s 3; }
 @keyframes live-dot { 70% { box-shadow: 0 0 0 7px #17945a00; } 100% { box-shadow: 0 0 0 0 #17945a00; } }
 #follow-card .live, .rs-sub .live { color: #b8ffd9; }
 #follow-card .live .dot { background: #b8ffd9; }
@@ -466,7 +462,7 @@ body.nav3d #b3d { display: flex; align-items: center; justify-content: center; p
 
 /* The iPhone status bar is transparent: the map and the start screen run up to the top edge. iOS blurs a little of
    what lies under the clock and just below it, so cards and headers start under that zone. */
-:root { --sat: env(safe-area-inset-top, 0px); --top: min(calc(var(--sat) * 1.4), calc(var(--sat) + 18px)); }
+:root { --sat: env(safe-area-inset-top, 0px); --top: max(10px, min(calc(var(--sat) * 1.4), calc(var(--sat) + 18px))); }
 
 /* first screen: settings behind the gear, "choose on the map" under the form, a place for an ad at the bottom */
 #b-set { position: fixed; z-index: 1150; top: 12px; right: 12px; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%;
@@ -476,7 +472,7 @@ body.following #b-set { display: none; }
 #d-map { display: none; }
 #ad { display: none; }
 @media (max-width: 760px) {
-  #b-set { top: max(12px, var(--top)); }
+  #b-set { top: var(--top); }
   body:not(.v-search) #b-set { display: none; }
   body.v-search #d-map { display: inline-flex; align-items: center; gap: 8px; align-self: center; margin-top: 10px; padding: 9px 16px; border: 0;
     background: none; box-shadow: none; color: var(--accent); font-size: 15px; font-weight: 600; }
@@ -494,7 +490,7 @@ body.following #b-set { display: none; }
 
 /* settings screen: over everything on a phone, over the left panel on a computer */
 #settings { position: fixed; inset: 0; z-index: 1400; overflow-y: auto; overscroll-behavior: contain; background: var(--bg);
-  padding: max(14px, var(--top)) 16px calc(24px + env(safe-area-inset-bottom)); }
+  padding: var(--top) 16px calc(24px + env(safe-area-inset-bottom)); }
 #settings[hidden] { display: none; }
 @media (min-width: 761px) { #settings { right: auto; width: 420px; border-right: 1px solid var(--border); } }
 .set-top { display: flex; align-items: center; gap: 12px; }
@@ -511,3 +507,67 @@ body.following #b-set { display: none; }
 #settings #history { margin: 0; padding: 0; background: none; box-shadow: none; }
 #settings .hist-empty { padding: 16px 12px; color: var(--faint); text-align: center; }
 #settings #foot { margin: 0; padding: 12px 14px; font-size: 13px; line-height: 1.5; color: var(--muted); }
+
+/* under the addresses: "stop on the way" and the departure time, two separate buttons */
+.tools { display: flex; gap: 8px; justify-content: center; }
+.tool { position: relative; flex: 1 1 auto; min-width: 0; max-width: 60%; display: flex; align-items: center; justify-content: center; gap: 6px; height: 42px; padding: 0 10px;
+  border: 0; border-radius: 12px; background: var(--accent-soft); color: var(--accent); font-size: 14px; font-weight: 600; white-space: nowrap; }
+.tool > svg { flex: 0 0 auto; width: 17px; height: 17px; stroke-width: 2.2; }
+#when { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; padding: 0; border: 0; cursor: pointer; -webkit-appearance: none; }
+#when-x { display: none; position: relative; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 50%; background: none; color: inherit; align-items: center; justify-content: center; margin-right: -4px; }
+#when-x svg { width: 17px; height: 17px; stroke-width: 2.4; }
+#when-tool.set { background: var(--accent); color: #fff; }
+html[data-theme="dark"] #when-tool.set { color: #10121f; }
+#when-tool.set > svg { display: none; }
+#when-tool.set #when-x { display: flex; }
+#via-field { display: none; }
+.has-via #via-field { display: block; }
+.has-via #via-add { display: none; }
+#via { box-shadow: inset 4px 0 0 #f59f00; }           /* orange = on the way */
+#via:focus { box-shadow: 0 0 0 3px #4f46e530; }
+#via-field .clr { display: flex; }
+@media (max-width: 760px) and (max-height: 720px) { body.v-search #plan-view:has(.has-via) #hero img { width: 48px; } }
+
+/* results in two parts */
+.part { margin: 14px 4px 8px; font-size: 14px; color: var(--muted); }
+.part:first-child { margin-top: 2px; }
+.part b { color: var(--text); }
+.second { background: var(--surface); border-radius: 16px; padding: 12px 14px; box-shadow: var(--shadow); }
+.second .top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.second .dur { color: var(--muted); white-space: nowrap; font-weight: 600; }
+.second .more { margin-top: 6px; }
+.second small { display: block; margin-top: 4px; color: var(--faint); font-size: 12px; }
+.via-total { margin: 10px 4px 14px; font-size: 13px; color: var(--muted); }
+#route-legs .second { box-shadow: none; background: var(--surface2); }
+#follow-card .onward { display: block; width: 100%; margin-top: 10px; padding: 10px; border: 0; border-radius: 12px; background: #fff; color: #4f46e5; font-size: 16px; font-weight: 700; }
+#follow-card .onward small { display: block; font-size: 12px; font-weight: 500; opacity: .8; }
+
+/* card of a bus stop on the map */
+#stop-card { position: absolute; z-index: 1310; left: 16px; bottom: 16px; width: 350px; padding: 14px; border-radius: 20px; background: var(--surface); box-shadow: 0 10px 34px #10143a55; }
+#stop-card[hidden] { display: none; }
+.sc-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 17px; }
+.sc-x { flex: 0 0 auto; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: var(--surface2); color: var(--muted); }
+.sc-x svg { width: 17px; height: 17px; stroke-width: 2.4; }
+.sc-rows { margin: 8px 0 12px; max-height: 38vh; overflow-y: auto; overscroll-behavior: contain; }
+.sc-row { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--border); font-size: 15px; }
+.sc-row:first-child { border-top: 0; }
+.sc-row .h { flex: 1; min-width: 0; }
+.sc-row small { display: block; font-size: 12px; color: var(--faint); }
+.sc-row b { white-space: nowrap; }
+.sc-none { padding: 12px 0; color: var(--faint); }
+.sc-btns { display: flex; gap: 8px; }
+.sc-btns button { flex: 1; padding: 12px; border: 0; border-radius: 14px; background: var(--accent-soft); color: var(--accent); font-size: 16px; font-weight: 700; }
+.sc-btns button[data-to="to"] { background: var(--grad); color: #fff; }
+@media (max-width: 760px) {
+  #stop-card { position: fixed; left: 0; right: 0; bottom: 0; width: auto; padding: 16px 16px calc(14px + env(safe-area-inset-bottom)); border-radius: 22px 22px 0 0; }
+  body.stop-open #pick-bottom { display: none !important; }
+}
+
+/* phone: the back arrow, the gear and the trip's (x) keep one height on every screen, the arrow also one distance from the edge */
+@media (max-width: 760px) {
+  #pick-top .iconbtn, #route-top .iconbtn, #res-head .iconbtn, .set-top .iconbtn { align-self: flex-start; }
+  body.v-results #res-head { padding: 10px 0 0 8px; }
+  .set-top { padding: 10px 0 0 4px; }
+  #b-set { top: calc(var(--top) + 7px); }
+  body.following #follow-card .card-x { top: 12px; }
+}
