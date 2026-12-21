@@ -222,7 +222,7 @@ window.Follow = (() => {
         const at = d !== null && d < 35;
         html = `<div class="big">${at ? T("atStop") : T("goToStop")}</div>
           <div><b>${esc(target)}</b>${d !== null && !at ? ` · ${fmtDist(d * 1.2)}` : ""}</div>`;
-        if (P) html += `<div class="sub">${lineChip(P.line)} → ${esc(P.head.split(" - ").at(-1))} ${T("atTime", { t: (next.from === 0 ? "" : "~") + fmt(next.dep) })}
+        if (P) html += `<div class="sub">${lineChips(next)} → ${esc(P.head.split(" - ").at(-1))} ${T("atTime", { t: (next.from === 0 ? "" : "~") + fmt(next.dep) })}
           ${wait > 60 ? T("inMin", { m: mins(wait) }) : wait > -120 ? T("arriving") : T("missed")}</div>`;
       }
     } else {
@@ -232,7 +232,7 @@ window.Follow = (() => {
       const boarded = st.prog >= l.from + 0.15;
       if (!boarded) {
         const wait = l.dep - now;
-        html = `<div class="big">${lineChip(P.line)} ${T("waitBus")}</div>
+        html = `<div class="big">${lineChips(l)} ${T("waitBus")}</div>
           <div>→ ${esc(head)} · ${l.from === 0 ? "" : "~"}${fmt(l.dep)} ${wait > 60 ? T("inMin", { m: mins(wait) }) : ""}</div>
           <div class="sub">${T("exitCap")}: <b>${esc(exitName)}</b> · ${T("stopsN", { n: l.to - l.from })}</div>`;
       } else {
@@ -242,7 +242,7 @@ window.Follow = (() => {
         const remain = offsAt(P, l.to) - offsAt(P, Math.max(st.prog, l.from));
         const exitNext = left === 1;
         if (exitNext && !st.alerted[st.leg]) { st.alerted[st.leg] = true; beep(4); }
-        html = `<div class="big ${exitNext ? "alert" : ""}">${exitNext ? T("exitNext") : left === 0 ? T("yourStop") : `${lineChip(P.line)} ${T("leftN", { n: left, w: I18N.plural(left, "stops") })}`}</div>
+        html = `<div class="big ${exitNext ? "alert" : ""}">${exitNext ? T("exitNext") : left === 0 ? T("yourStop") : `${lineChips(l)} ${T("leftN", { n: left, w: I18N.plural(left, "stops") })}`}</div>
           <div>${T("nextCap")}: <b>${esc(net.name[P.stops[nextIdx]])}</b></div>
           <div class="sub">${T("exitCap")}: <b>${esc(exitName)}</b> · ≈ ${mins(remain)} ${T("min")}</div>`;
       }
@@ -312,15 +312,28 @@ window.Follow = (() => {
   });
   const sheetH = () => document.documentElement.style.setProperty("--sheet-h", $("follow-sheet").offsetHeight + "px");
   $("follow-legs").addEventListener("transitionend", sheetH);       // the sheet animates: measure when it has settled
-  // the sheet: half open -> full -> closed -> half open
-  $("sheet-toggle").onclick = () => {
+  // the sheet: drag the handle up / down, or tap it (half open -> full -> closed -> half open)
+  function sheetTo(state) {
     const c = $("follow-sheet").classList;
-    if (c.contains("full")) { c.remove("full", "open"); }
-    else if (c.contains("open")) c.add("full");
-    else c.add("open");
+    c.toggle("open", state !== "closed");
+    c.toggle("full", state === "full");
     lastScroll = "";
     if (st) renderCard(freshFix());
-  };
+  }
+  const sheetState = () => { const c = $("follow-sheet").classList; return c.contains("full") ? "full" : c.contains("open") ? "half" : "closed"; };
+  let dragY = null;
+  const tg = $("sheet-toggle");
+  tg.style.touchAction = "none";
+  tg.addEventListener("pointerdown", e => { dragY = e.clientY; tg.setPointerCapture(e.pointerId); e.preventDefault(); });
+  tg.addEventListener("pointerup", e => {
+    if (dragY === null) return;
+    const dy = e.clientY - dragY, s0 = sheetState();
+    dragY = null;
+    if (dy < -25) sheetTo(s0 === "closed" ? "half" : "full");
+    else if (dy > 25) sheetTo(s0 === "full" ? "half" : "closed");
+    else sheetTo(s0 === "half" ? "full" : s0 === "full" ? "closed" : "half");
+  });
+  tg.addEventListener("pointercancel", () => { dragY = null; });
   I18N.onChange(() => { if (st) update(); });
 
   return { start, stop, restore, onPos, active, recenter };

@@ -237,7 +237,7 @@ const Planner = (() => {
       const info = this.departures(date);
       const all = [], seen = new Set();
       let t = t0;
-      for (let run = 0; run < 7 && all.length < 6; run++) {
+      for (let run = 0; run < 12 && all.length < 14; run++) {
         const js = this.raptor(orig, dest, date, t);
         if (!js.length) break;
         for (const j of js) {
@@ -254,7 +254,7 @@ const Planner = (() => {
       keep.sort((a, b) => a.arrive - b.arrive || a.rides - b.rides);
       const directM = dist(orig.lat, orig.lon, dest.lat, dest.lon);
       const walk = { sec: Math.round(walkSec(directM)), m: directM * DETOUR };
-      return { journeys: keep.slice(0, 5), walk, dayType: info.type, dayName: DAY_NAMES[info.type],
+      return { journeys: keep.slice(0, 12), walk, dayType: info.type, dayName: DAY_NAMES[info.type],
         validFrom: info.from, t0, date };
     }
   }

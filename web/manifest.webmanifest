@@ -1,7 +1,7 @@
 {
-  "name": "Autobusi Novi Sad · Автобусы Нови-Сада",
-  "short_name": "Bus NS",
-  "description": "Novi Sad bus routes from the official GSP timetable",
+  "name": "A2B Novi Sad",
+  "short_name": "A2B Novi Sad",
+  "description": "Novi Sad bus routes from the official GSP timetable: from A to B",
   "lang": "sr-Latn",
   "start_url": "./",
   "scope": "./",

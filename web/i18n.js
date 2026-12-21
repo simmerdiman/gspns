@@ -8,8 +8,8 @@ window.I18N = (() => {
   const NAMES = { ru: "Русский", sr: "Srpski", en: "English" };
   const LOCALE = { ru: "ru-RU", sr: "sr-Latn-RS", en: "en-GB" };
   const D = {
-    title: ["Автобусы Нови-Сада", "Autobusi Novog Sada", "Novi Sad Buses"],
-    short: ["Автобусы НС", "Autobusi NS", "NS Buses"],
+    title: ["A2B Novi Sad", "A2B Novi Sad", "A2B Novi Sad"],
+    short: ["A2B Novi Sad", "A2B Novi Sad", "A2B Novi Sad"],
     heroTitle: ["Куда едем?", "Kuda idemo?", "Where to?"],
     from: ["Откуда", "Odakle", "From"],
     to: ["Куда", "Kuda", "To"],
@@ -65,6 +65,7 @@ window.I18N = (() => {
     toStopLeg: ["до остановки {s}", "do stajališta {s}", "to stop {s}"],
     fromTerm: ["отправление с конечной по расписанию", "polazak sa okretnice po redu vožnje", "leaves the terminus (timetable)"],
     termAt: ["с конечной в {t} по расписанию", "sa okretnice u {t} po redu vožnje", "leaves the terminus at {t} (timetable)"],
+    alsoAt: ["следующие: {t}", "sledeći: {t}", "next: {t}"],
     dirTo: ["в сторону {h}", "pravac {h}", "towards {h}"],
     stopsN: ["{n} ост.", "{n} stan.", "{n} stops"],
     exitAt: ["выход", "izlaz", "get off"],

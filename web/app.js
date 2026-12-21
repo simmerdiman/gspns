@@ -394,6 +394,7 @@ async function search(silent = false) {
   const prevKey = !lastPlan ? null : selected < 0 ? "walk" : lastPlan.journeys[selected] ? journeyKey(lastPlan.journeys[selected]) : null;
   const plan = net.plan({ lat: from.lat, lon: from.lon }, { lat: to.lat, lon: to.lon }, when);
   plan.from = { ...from }; plan.to = { ...to };
+  groupJourneys(plan);
   lastPlan = plan;
   streetWalks(plan);
   selected = 0;
@@ -486,13 +487,14 @@ function render() {
     div.className = "opt" + (idx === selected ? " sel" : "");
     const rides = j.legs.filter(l => l.type === "ride");
     const walkMin = j.legs.filter(l => l.type === "walk").reduce((a, l) => a + l.sec, 0);
-    const chips = rides.map(l => lineChip(net.pats[l.p].line)).join(" › ");
+    const chips = rides.map(lineChips).join(" › ");
     const tr = rides.length - 1;
     const leave = j.depart - now;
     div.innerHTML = `<div class="top"><span class="times">${fmt(j.depart)} → ${fmt(j.arrive)}</span>
       <span class="dur">${mins(j.arrive - j.depart)} ${T("min")}</span></div>
       <div class="chips">${chips} <span>· ${tr ? `${tr} ${I18N.plural(tr, "transfers")}` : T("direct")} · ${T("walkMin", { m: mins(walkMin) })}</span>
       ${leave > 0 && leave < 3600 && $("when-mode").value === "now" ? `<span class="leave">${T("inMin", { m: mins(leave) })}</span>` : ""}</div>
+      ${j.more && j.more.length ? `<div class="more">${T("alsoAt", { t: j.more.map(t => fmt(t)).join(", ") })}</div>` : ""}
       <div class="legs">${j.legs.map(l => legHtml(l)).join("")}
         <button type="button" class="go-btn">${T("go")}</button></div>`;
     div.onclick = () => {
@@ -563,7 +565,7 @@ function renderRoute() {
   $("route-sum").innerHTML = j.walkOnly
     ? `<div class="rs-times">🚶 ${T("onFoot")} · ${mins(j.legs[0].sec)} ${T("min")}</div><div class="rs-sub">${fmtDist(j.legs[0].realM ?? j.legs[0].m)}</div>`
     : `<div class="rs-times">${fmt(j.depart)} → ${fmt(j.arrive)} <span>${mins(j.arrive - j.depart)} ${T("min")}</span></div>
-       <div class="rs-sub">${rides.map(l => lineChip(net.pats[l.p].line)).join(" › ")} · ${tr ? `${tr} ${I18N.plural(tr, "transfers")}` : T("direct")}</div>`;
+       <div class="rs-sub">${rides.map(lineChips).join(" › ")} · ${tr ? `${tr} ${I18N.plural(tr, "transfers")}` : T("direct")}</div>`;
   $("route-legs").innerHTML = j.walkOnly ? "" : j.legs.map(l => legHtml(l)).join("");
   $("route-go").hidden = !!j.walkOnly;
   $("route-go").textContent = T("go");
@@ -574,6 +576,31 @@ function renderRoute() {
 $("route-go").onclick = () => { const j = currentJourney(); if (j && !j.walkOnly) Follow.start(j, lastPlan); };
 
 const lineChip = line => `<span class="chip" style="background:${lineColor(line)}">${esc(line)}</span>`;
+// a ride leg may be served by several lines ("any of 8 / 1 / 4"): same stops from boarding to exit
+const legLines = l => l.alt || [net.pats[l.p].line];
+const lineChips = l => legLines(l).map(lineChip).join('<span class="or">/</span>');
+
+// Journeys that ride through exactly the same stops (whatever the line) become one option:
+// the earliest one is shown, the other lines and later departures are listed with it.
+function groupJourneys(plan) {
+  const chain = j => j.legs.filter(l => l.type === "ride").map(l => net.pats[l.p].stops.slice(l.from, l.to + 1).join(",")).join("|");
+  const groups = new Map();
+  for (const j of plan.journeys) {
+    const k = chain(j);
+    if (!groups.has(k)) { groups.set(k, { rep: j, others: [] }); continue; }
+    groups.get(k).others.push(j);
+  }
+  plan.journeys = [...groups.values()].map(({ rep, others }) => {
+    const rides = rep.legs.filter(l => l.type === "ride");
+    rides.forEach((l, i) => {
+      const lines = [net.pats[l.p].line];
+      for (const o of others) { const x = net.pats[o.legs.filter(q => q.type === "ride")[i].p].line; if (!lines.includes(x)) lines.push(x); }
+      if (lines.length > 1) l.alt = lines;
+    });
+    rep.more = others.map(o => o.legs.find(q => q.type === "ride").dep).sort((a, b) => a - b).slice(0, 3);
+    return rep;
+  }).slice(0, 5);
+}
 
 // compact legs: a walk is one short line, a ride is one line with boarding and exit times
 function legHtml(l, plan) {
@@ -584,7 +611,7 @@ function legHtml(l, plan) {
   const exact = l.from === 0;
   const head = P.head.split(" - ").at(-1);
   return `<div class="leg ride"><span class="t"><span class="${exact ? "" : "approx"}">${exact ? "" : "~"}${fmt(l.dep)}</span><span class="approx">~${fmt(l.arr)}</span></span>
-    <span class="d">${lineChip(P.line)} ${esc(net.name[P.stops[l.from]])} → <b>${esc(net.name[P.stops[l.to]])}</b>
+    <span class="d">${lineChips(l)} ${esc(net.name[P.stops[l.from]])} → <b>${esc(net.name[P.stops[l.to]])}</b>
     <small>${T("dirTo", { h: esc(head) })} · ${T("stopsN", { n: l.to - l.from })}</small></span></div>`;
 }
 
