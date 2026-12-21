@@ -1,6 +1,6 @@
 # Every morning: re-read the official GSP Novi Sad timetable and stops (www.gspns.co.rs)
 # and the OpenStreetMap address book, then publish the planner (web/ + functions/) on Cloudflare Pages: a2b-novisad.pages.dev.
-# Needs the repository secret CLOUDFLARE_API_TOKEN (permission: Account - Cloudflare Pages - Edit).
+# Needs a Cloudflare API token in the repository secret GITHUB or CLOUDFLARE_API_TOKEN (permission: Account - Cloudflare Pages - Edit).
 name: Timetable + Pages
 
 on:
@@ -23,7 +23,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     env:
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN || secrets.GITHUB }}      # the token is stored under the name GITHUB
       CLOUDFLARE_ACCOUNT_ID: 2a02086e137859ddedbe35d31c9f9dde      # not a secret, only names the account
     steps:
       - uses: actions/checkout@v4
