@@ -720,7 +720,7 @@ function fitAll() {
   routeLayer.eachLayer(l => l.getBounds ? b.extend(l.getBounds()) : l.getLatLng && b.extend(l.getLatLng()));
   pinLayer.eachLayer(l => b.extend(l.getLatLng()));
   const cls = document.body.classList;
-  let top = panelH() + 30, bottom = (cls.contains("following") ? 0 : $("dock").offsetHeight) + 30;
+  let top = panelH() + 30, bottom = 30;
   if (phone() && cls.contains("v-route") && !cls.contains("following")) {
     top = $("route-top").getBoundingClientRect().bottom + 24;
     bottom = $("route-sheet").offsetHeight + 24;
@@ -733,13 +733,29 @@ let netData = null;
 function renderFoot() {
   if (!netData) return;
   const built = new Date(netData.built * 1000).toLocaleString(I18N.locale, { dateStyle: "short", timeStyle: "short" });
-  $("foot").innerHTML = `<details><summary>${T("aboutShort")}</summary><b>${T("unofficial")}</b><br>
+  $("foot").innerHTML = `<b>${T("unofficial")}</b><br>
     ${T("footData", { link: '<a href="http://www.gspns.co.rs/red-voznje/gradski" target="_blank" rel="noopener">gspns.co.rs</a>', from: netData.calendars.map(c => fmtDate(c.from)).join(", "), built })}
     ${T("footApprox", { a: `<span class="approx">${T("approxWord")}</span>` })}
     ${status && status.error ? `<br><b class="err">${esc(T("updFail", { e: status.error }))}</b>` : ""}
-    <br>${T("footOsm")}</details>`;
+    <br>${T("footOsm")}`;
 }
+// Ad place at the bottom of the first screen on phones. ad.json: {} = nothing is shown (no empty frame), or
+// {"img": "ads/x.jpg", "url": "https://...", "alt": "text", "until": "2027-01-31"} (picture about 1100 x 570).
+let adData = null;
+function renderAd() {
+  const box = $("ad"), a = adData;
+  box.innerHTML = "";
+  if (!a || !a.img || !/^https:\/\//.test(a.url || "") || (a.until && new Date(a.until + "T23:59:59") < new Date())) return;
+  const link = Object.assign(document.createElement("a"), { href: a.url, target: "_blank", rel: "noopener sponsored" });
+  const img = Object.assign(new Image(), { src: a.img, alt: a.alt || "" });
+  img.onerror = () => { box.innerHTML = ""; };              // no network, no picture: no broken frame
+  link.append(img, Object.assign(document.createElement("small"), { textContent: T("ad") }));
+  box.append(link);
+}
+fetch("ad.json", { cache: "no-cache" }).then(r => r.json()).then(a => { adData = a; renderAd(); }).catch(() => {});
+
 I18N.onChange(() => {
+  renderAd();
   if (place.from && place.from.gps) $("from").value = T("myLoc");
   renderFoot();
   if (lastPlan) { render(); planMsg(); }

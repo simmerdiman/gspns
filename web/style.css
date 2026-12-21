@@ -249,40 +249,10 @@ body.following #follow-sheet.open #sheet-label::after { content: " ▾"; }
   body:not(.following) .leaflet-top { top: var(--panel-h, 0px); }
 }
 
-/* ---------------------------------------------------------------- bottom dock: history, my location, language, theme */
-:root { --dock-h: calc(54px + max(8px, calc(env(safe-area-inset-bottom) - 6px))); }
-#dock { position: fixed; left: 0; right: 0; bottom: calc(0px - var(--gap, 0px)); z-index: 1200; display: flex; justify-content: space-around;
-  padding: 6px 6px max(8px, calc(env(safe-area-inset-bottom) - 6px)); border-radius: 24px 24px 0 0;
-  border-top: 3px solid transparent;                 /* same gradient rim as the top card */
-  background: linear-gradient(var(--bg), var(--bg)) padding-box, linear-gradient(90deg, #285aff, #7c3aed) border-box;
-  box-shadow: 0 -10px 30px #10143a40; }
-html[data-theme="dark"] #dock { box-shadow: 0 -10px 34px #000b; }
-@media (min-width: 761px) { #dock { left: calc(210px + 50vw); right: auto; transform: translateX(-50%); width: 380px; bottom: 12px; border-radius: 22px; border-top: 0; padding: 6px; } }
-#dock button { flex: 1; max-width: 96px; border: 0; background: none; box-shadow: none; display: flex; flex-direction: column; align-items: center;
-  gap: 3px; padding: 5px 0; font-size: 11px; font-weight: 600; color: var(--muted); border-radius: 14px; }
-#dock button:hover { background: var(--surface2); }
-#dock button.on { color: var(--accent); background: var(--accent-soft); }
-#dock svg, #dock .ic { width: 24px; height: 24px; display: block; }
 svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 svg .dot, svg .fill { fill: currentColor; stroke: none; }
-#dock #lang .ic { width: auto; min-width: 28px; height: 22px; margin: 1px 0; padding: 0 4px; border: 1.8px solid currentColor; border-radius: 7px;
-  font-size: 11px; font-weight: 800; line-height: 19px; font-style: normal; }
-#dock #theme .ic { font-style: normal; }
-body.following #dock, body.following #hist-sheet { display: none; }
 
-/* history sheet above the dock */
-.sheet { position: fixed; left: 8px; right: 8px; bottom: calc(var(--dock-h) + 8px); z-index: 1190; max-height: calc(100vh - var(--panel-h, 0px) - var(--dock-h) - 28px); overflow-y: auto;
-  overscroll-behavior: contain; background: var(--surface); border-radius: 18px; box-shadow: 0 10px 34px #10143a55; padding: 6px 12px 8px; }
-@media (min-width: 761px) { .sheet { left: calc(210px + 50vw); right: auto; transform: translateX(-50%); width: 380px; bottom: 84px; } }
-.sheet[hidden] { display: none; }
-#history { margin: 0; padding: 0; box-shadow: none; background: none; }
-.hist-empty { padding: 14px 4px; color: var(--faint); text-align: center; }
-
-/* map controls stay above the dock */
-body:not(.following) .leaflet-bottom { margin-bottom: var(--dock-h); }
-@media (min-width: 761px) { body:not(.following) .leaflet-bottom { margin-bottom: 0; } }
-
-/* "where am I" round button: only in follow mode (the dock has it otherwise) */
+/* "where am I" round button: in follow mode and on the map screens */
 #me { display: none; }
 body.following #me { display: flex; align-items: center; justify-content: center; position: absolute; right: 12px; z-index: 1000;
   bottom: calc(var(--sheet-h, 60px) + 14px); transition: bottom .3s ease; width: 48px; height: 48px; padding: 0; border: 0; border-radius: 50%;
@@ -345,7 +315,7 @@ body.following #map-wrap, body:not(.following) #map-wrap { bottom: calc(0px - va
   body.v-search:not(.following) #panel, body.v-results:not(.following) #panel {
     position: fixed; inset: 0; bottom: calc(0px - var(--gap, 0px)); max-height: none; height: auto; border-radius: 0; border: 0; box-shadow: none;
     background: var(--bg); padding-top: max(14px, var(--top)); }
-  body.v-search:not(.following) #panel { padding-bottom: calc(var(--dock-h) + 16px); }
+  body.v-search:not(.following) #panel { padding-bottom: max(12px, env(safe-area-inset-bottom)); }
   body.v-results:not(.following) #panel { padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
   body.v-search #results { display: none; }
   body.v-results #form, body.v-results #favs { display: none; }
@@ -356,7 +326,6 @@ body.following #map-wrap, body:not(.following) #map-wrap { bottom: calc(0px - va
   body.v-results .opt .legs { display: none !important; }
   body.v-results .opt.sel { border-color: transparent; box-shadow: var(--shadow); }
   body.v-results .opt:active { transform: scale(.985); }
-  body.v-results #dock, body.v-route #dock, body.v-results #hist-sheet, body.v-route #hist-sheet { display: none; }
 
   /* 3 route on the map: summary on top, steps in a sheet at the bottom */
   body.v-route:not(.following) #panel { display: none; }
@@ -388,20 +357,19 @@ body.following #map-wrap, body:not(.following) #map-wrap { bottom: calc(0px - va
 #hero { display: none; }
 @media (max-width: 760px) {
   body.v-search:not(.following) #plan-view { display: flex; flex-direction: column; min-height: 100%; }
-  body.v-search #hero { display: flex; flex-direction: column; align-items: center; gap: 10px; margin: auto 0 18px; }
-  body.v-search #hero img { width: 64px; height: 64px; border-radius: 17px; box-shadow: 0 10px 26px #4f46e555; }
+  body.v-search #hero { display: flex; flex-direction: column; align-items: center; gap: 10px; margin: 0 0 18px; }
+  body.v-search #hero img { width: clamp(64px, 12.5vh, 104px); height: auto; aspect-ratio: 1; border-radius: 26%; box-shadow: 0 10px 26px #4f46e555; }
   body.v-search #hero h1 { margin: 0; font-size: 26px; font-weight: 800; letter-spacing: -.4px; }
   body.v-search #form { padding: 14px; border-radius: 20px; }
   body.v-search #favs { justify-content: center; margin-top: 14px; }
   body.v-search #msg { text-align: center; }
-  body.v-search #foot { margin-top: auto; padding-top: 24px; text-align: center; font-size: 11px; line-height: 1.5; }
   body.v-results #go, body.v-results #hero { display: none; }
 }
 
 /* map screen for choosing the points (phone) */
 #pick-top, #pick-bottom { display: none; }
 @media (max-width: 760px) {
-  body.v-pick:not(.following) #panel, body.v-pick #dock, body.v-pick #hist-sheet { display: none; }
+  body.v-pick:not(.following) #panel { display: none; }
   body.v-pick #pick-top { display: flex; align-items: center; gap: 10px; position: fixed; z-index: 1300; top: max(8px, var(--top));
     left: 10px; right: 10px; padding: 10px 14px 10px 10px; border-radius: 18px; background: var(--surface); box-shadow: var(--shadow); font-size: 14px; font-weight: 600; }
   body.v-pick #pick-bottom { display: block; position: fixed; z-index: 1300; left: 0; right: 0; bottom: calc(0px - var(--gap, 0px));
@@ -454,12 +422,6 @@ body.following #follow-card { padding: 10px 52px 9px 14px; border-radius: 18px; 
 .clr svg { width: 14px; height: 14px; stroke-width: 3; }
 .inp.filled .clr { display: flex; }
 
-/* small print: one line, the details open on tap */
-#foot details summary { list-style: none; cursor: pointer; color: var(--faint); font-size: 12px; text-align: center; padding: 6px 0; }
-#foot details summary::-webkit-details-marker { display: none; }
-#foot details summary::after { content: " ›"; }
-#foot details[open] summary::after { content: " ‹"; }
-#foot details[open] { background: var(--surface); border-radius: 14px; padding: 4px 12px 10px; box-shadow: var(--shadow); text-align: left; }
 .row .clr { min-width: 0; width: 24px; height: 24px; font-size: 0; right: 8px; background: var(--faint); color: var(--surface); }
 .row .clr:active { transform: translateY(-50%) scale(.92); }
 #follow-legs.manual .stops .st, #follow-legs.manual .legs-all [data-leg] { cursor: pointer; }
@@ -505,3 +467,47 @@ body.nav3d #b3d { display: flex; align-items: center; justify-content: center; p
 /* The iPhone status bar is transparent: the map and the start screen run up to the top edge. iOS blurs a little of
    what lies under the clock and just below it, so cards and headers start under that zone. */
 :root { --sat: env(safe-area-inset-top, 0px); --top: min(calc(var(--sat) * 1.4), calc(var(--sat) + 18px)); }
+
+/* first screen: settings behind the gear, "choose on the map" under the form, a place for an ad at the bottom */
+#b-set { position: fixed; z-index: 1150; top: 12px; right: 12px; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center; background: var(--surface); color: var(--accent); box-shadow: var(--shadow); }
+#b-set svg { width: 23px; height: 23px; }
+body.following #b-set { display: none; }
+#d-map { display: none; }
+#ad { display: none; }
+@media (max-width: 760px) {
+  #b-set { top: max(12px, var(--top)); }
+  body:not(.v-search) #b-set { display: none; }
+  body.v-search #d-map { display: inline-flex; align-items: center; gap: 8px; align-self: center; margin-top: 10px; padding: 9px 16px; border: 0;
+    background: none; box-shadow: none; color: var(--accent); font-size: 15px; font-weight: 600; }
+  #d-map svg { width: 20px; height: 20px; }
+  body.v-search #ad { display: block; order: 2; }
+  /* free space above and below the form; with an ad all of it goes above, so the form sits right over the ad */
+  body.v-search #plan-view::before, body.v-search #plan-view::after { content: ""; flex: 1 0 0; }
+  body.v-search #plan-view::after { order: 1; }
+  body.v-search #plan-view:has(#ad a)::after { display: none; }
+  body.v-search #plan-view:has(input:focus) #ad { visibility: hidden; }        /* while typing; keeps its place, so nothing jumps under the finger */
+}
+#ad a { position: relative; display: block; margin-top: 10px; border-radius: 20px; overflow: hidden; box-shadow: var(--shadow); }
+#ad img { display: block; width: 100%; height: min(190px, 22.5vh); object-fit: cover; }
+#ad small { position: absolute; top: 8px; right: 8px; padding: 2px 8px; border-radius: 9px; background: #0009; color: #fff; font-size: 11px; }
+
+/* settings screen: over everything on a phone, over the left panel on a computer */
+#settings { position: fixed; inset: 0; z-index: 1400; overflow-y: auto; overscroll-behavior: contain; background: var(--bg);
+  padding: max(14px, var(--top)) 16px calc(24px + env(safe-area-inset-bottom)); }
+#settings[hidden] { display: none; }
+@media (min-width: 761px) { #settings { right: auto; width: 420px; border-right: 1px solid var(--border); } }
+.set-top { display: flex; align-items: center; gap: 12px; }
+.set-top h2 { margin: 0; font-size: 22px; font-weight: 800; }
+.set-h { display: flex; justify-content: space-between; align-items: center; font-size: 13px; font-weight: 600; color: var(--muted); margin: 22px 2px 8px; }
+.seg { display: flex; gap: 4px; padding: 4px; border-radius: 14px; background: var(--surface2); }
+.seg button { flex: 1; border: 0; border-radius: 11px; background: none; box-shadow: none; padding: 11px 4px; font-size: 14px; font-weight: 600; color: var(--muted); }
+.seg button.on { background: var(--surface); color: var(--accent); box-shadow: var(--shadow); }
+.set-note { font-size: 12px; color: var(--faint); margin: 7px 2px 0; }
+.set-note:empty { display: none; }
+.set-card, #settings #foot, #settings .hist-empty { background: var(--surface); border-radius: 16px; padding: 4px 12px; box-shadow: var(--shadow); }
+.set-card .hist { padding: 11px 2px; }
+.set-card .hist:first-child { border-top: 0; }
+#settings #history { margin: 0; padding: 0; background: none; box-shadow: none; }
+#settings .hist-empty { padding: 16px 12px; color: var(--faint); text-align: center; }
+#settings #foot { margin: 0; padding: 12px 14px; font-size: 13px; line-height: 1.5; color: var(--muted); }

@@ -33,6 +33,10 @@ window.I18N = (() => {
     themeTip: ["Тема оформления", "Tema", "Theme"],
     mapBtn: ["Карта", "Mapa", "Map"],
     pickHint: ["Нажмите на карту, чтобы выбрать «Откуда» или «Куда»", "Dodirnite mapu da izaberete „Odakle“ ili „Kuda“", "Tap the map to choose From or To"],
+    settings: ["Настройки", "Podešavanja", "Settings"],
+    about: ["О приложении", "O aplikaciji", "About"],
+    pickOnMap: ["Выбрать на карте", "Izaberi na mapi", "Choose on the map"],
+    ad: ["Реклама", "Reklama", "Ad"],
     langShort: ["Язык", "Jezik", "Language"],
     themeShort: ["Тема", "Tema", "Theme"],
     histEmpty: ["Здесь появятся ваши поездки", "Ovde će se pojaviti vaše vožnje", "Your trips will appear here"],
@@ -177,8 +181,6 @@ window.I18N = (() => {
     const meta = document.querySelector('meta[name="apple-mobile-web-app-title"]');
     if (meta) meta.content = t("short");
     document.title = t("title");
-    const b = document.querySelector("#lang .ic") || document.getElementById("lang");
-    if (b) b.textContent = lang.toUpperCase();
   }
   function set(l, remember = true) {
     if (!LANGS.includes(l)) return;
@@ -189,8 +191,6 @@ window.I18N = (() => {
   }
   document.addEventListener("DOMContentLoaded", () => {
     apply();
-    const b = document.getElementById("lang");
-    if (b) b.addEventListener("click", () => set(LANGS[(ix() + 1) % LANGS.length]));
   });
   return {
     t, plural, set, apply, onChange: f => hooks.push(f), chosen: () => !!localStorage.getItem(KEY),

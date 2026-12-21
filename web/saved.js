@@ -78,20 +78,45 @@ window.Saved = (() => {
     setHist(false);
   }
 
-  // history: a sheet over the map, opened from the dock at the bottom
+  // settings screen: language, theme, history, about
   function setHist(open) {
     histOpen = open;
-    $("hist-sheet").hidden = !open;
-    $("d-hist").classList.toggle("on", open);
+    $("settings").hidden = !open;
+    if (open) $("settings").scrollTop = 0;
+    renderSettings();
     renderHistory();
   }
-  $("d-hist").onclick = () => setHist(!histOpen);
+  $("b-set").onclick = () => setHist(!histOpen);
+  $("set-back").onclick = () => setHist(false);
+
+  function segment(box, options, current, pick) {
+    box.innerHTML = "";
+    for (const [value, label] of options) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.textContent = label;
+      b.className = value === current ? "on" : "";
+      b.setAttribute("aria-pressed", value === current);
+      b.onclick = () => { pick(value); renderSettings(); };
+      box.append(b);
+    }
+  }
+  function renderSettings() {
+    if (!histOpen) return;
+    segment($("set-lang"), I18N.LANGS.map(l => [l, I18N.NAMES[l]]), I18N.lang, I18N.set);
+    segment($("set-theme"), Theme.ORDER.map(m => [m, T(Theme.MODES[m])]), Theme.mode(), Theme.set);
+    const s = Theme.sun(new Date()), hm = t => new Date(t).toLocaleTimeString(I18N.locale, { hour: "2-digit", minute: "2-digit" });
+    $("set-note").textContent = Theme.mode() === "auto" ? T("themeAutoTip", { set: hm(s.set), rise: hm(s.rise) }) : "";
+  }
 
   function renderHistory() {
     const trips = load(K_TRIPS), box = $("history");
     if (!histOpen) { box.innerHTML = ""; return; }
-    if (!trips.length) { box.innerHTML = `<div class="hist-empty">${T("histEmpty")}</div>`; return; }
-    box.innerHTML = `<div class="hist-title">${T("history")} <button type="button" class="link" id="hist-clear">${T("clear")}</button></div>`;
+    if (!trips.length) { box.innerHTML = `<div class="set-h">${T("history")}</div><div class="hist-empty">${T("histEmpty")}</div>`; return; }
+    box.innerHTML = `<div class="set-h">${T("history")} <button type="button" class="link" id="hist-clear">${T("clear")}</button></div>`;
+    const list = document.createElement("div");
+    list.className = "set-card";
+    box.append(list);
     for (const t of trips) {
       const d = document.createElement("div");
       d.className = "hist";
@@ -103,7 +128,7 @@ window.Saved = (() => {
         setPlace("to", { ...t.to });
         search();
       };
-      box.append(d);
+      list.append(d);
     }
     $("hist-clear").onclick = ev => {
       ev.stopPropagation();
@@ -127,6 +152,6 @@ window.Saved = (() => {
   renderFavs();
   renderHistory();
   updateStar();
-  I18N.onChange(() => { renderFavs(); renderHistory(); updateStar(); });
+  I18N.onChange(() => { renderFavs(); renderSettings(); renderHistory(); updateStar(); });
   return { remember, suggest, updateStar, closeHist: () => histOpen && setHist(false) };
 })();

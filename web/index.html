@@ -42,7 +42,7 @@
       <button type="button" id="res-back" class="iconbtn"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
       <div class="rh-text"><b id="rh-route"></b><small id="rh-when"></small></div>
     </div>
-    <div id="hero"><img src="icon-192.png" alt=""><h1 data-i18n="heroTitle">Куда едем?</h1></div>
+    <div id="hero"><img src="icon-512.png" alt=""><h1 data-i18n="heroTitle">Куда едем?</h1></div>
     <form id="form" autocomplete="off">
       <div class="field">
         <label for="from" data-i18n="from">Откуда</label>
@@ -70,10 +70,11 @@
       <input type="datetime-local" id="when" hidden>
       <button type="submit" id="go" data-i18n="find">Найти</button>
     </form>
+    <button type="button" id="d-map"><svg viewBox="0 0 24 24"><path d="M9 4 3.5 6v14L9 18l6 2 5.5-2V4L15 6z"/><path d="M9 4v14M15 6v14"/></svg><span data-i18n="pickOnMap">Выбрать на карте</span></button>
     <div id="favs"></div>
     <div id="msg"></div>
     <div id="results"></div>
-    <div id="foot"></div>
+    <div id="ad"></div>
   </div>
   <div id="follow-view" hidden>
     <div id="follow-card"></div>
@@ -94,13 +95,18 @@
   <div id="route-top"><button type="button" id="route-back" class="iconbtn"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><div id="route-sum"></div></div>
   <div id="route-sheet"><div class="grip"></div><div id="route-legs"></div><button type="button" class="go-btn" id="route-go"></button></div>
 </div>
-<div id="hist-sheet" class="sheet" hidden><div id="history"></div></div>
-<nav id="dock">
-    <button type="button" id="d-hist"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg><span data-i18n="history">История</span></button>
-    <button type="button" id="d-map"><svg viewBox="0 0 24 24"><path d="M9 4 3.5 6v14L9 18l6 2 5.5-2V4L15 6z"/><path d="M9 4v14M15 6v14"/></svg><span data-i18n="mapBtn">Карта</span></button>
-    <button type="button" id="lang"><b class="ic">RU</b><span data-i18n="langShort">Язык</span></button>
-    <button type="button" id="theme"><i class="ic"></i><span data-i18n="themeShort">Тема</span></button>
-  </nav>
+<button type="button" id="b-set" data-i18n-title="settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-2.8 1.17V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 7.1 19.7l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 3.1 14H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.3 7.1l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 10 3.1V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 2.8 1.17l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 20.9 10H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
+<div id="settings" hidden>
+  <div class="set-top"><button type="button" id="set-back" class="iconbtn"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><h2 data-i18n="settings">Настройки</h2></div>
+  <div class="set-h" data-i18n="langTip">Язык</div>
+  <div class="seg" id="set-lang"></div>
+  <div class="set-h" data-i18n="themeTip">Тема</div>
+  <div class="seg" id="set-theme"></div>
+  <div class="set-note" id="set-note"></div>
+  <div id="history"></div>
+  <div class="set-h" data-i18n="about">О приложении</div>
+  <div id="foot"></div>
+</div>
 <script src="vendor/leaflet.js?v=__V__"></script>
 <script src="raptor.js?v=__V__"></script>
 <script src="geocode.js?v=__V__"></script>

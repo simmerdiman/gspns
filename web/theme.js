@@ -3,13 +3,7 @@
 (function () {
   const KEY = "gspns.theme", LAT = 45.2551, LON = 19.8452;
   const MODES = { auto: "themeAuto", light: "themeLight", dark: "themeDark" }, ORDER = ["auto", "light", "dark"];
-  const tr = (k, v) => (window.I18N ? I18N.t(k, v) : k);
   const hooks = [];
-  const ICONS = {
-    auto: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" class="fill"/></svg>',
-    light: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg>',
-    dark: '<svg viewBox="0 0 24 24"><path d="M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10z"/></svg>',
-  };
   let lastDark = null;
   const rad = Math.PI / 180;
 
@@ -40,26 +34,17 @@
     const meta = document.querySelector('meta[name="theme-color"]');
     // the phone's status bar takes this colour; html.boot = the start screen is on, whose top edge is blue
     if (meta) meta.content = document.documentElement.classList.contains("boot") ? "#285aff" : dark ? "#0d0f1c" : "#f3f4fa";
-    const b = document.getElementById("theme");
-    if (b) {
-      const ic = b.querySelector(".ic") || b;
-      ic.innerHTML = ICONS[m];
-      const s = sun(new Date()), hm = t => new Date(t).toLocaleTimeString(window.I18N ? I18N.locale : "ru-RU", { hour: "2-digit", minute: "2-digit" });
-      b.title = tr(MODES[m]).replace(/^\S+\s/, "") + " · " + (m === "auto" ? tr("themeAutoTip", { set: hm(s.set), rise: hm(s.rise) }) : tr("themeTip"));
-    }
   }
-  function cycle() {
-    localStorage.setItem(KEY, ORDER[(ORDER.indexOf(mode()) + 1) % ORDER.length]);
+  function set(m) {
+    if (!MODES[m]) return;
+    localStorage.setItem(KEY, m);
     apply();
   }
   apply();
   setInterval(apply, 60000);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) apply(); });
   document.addEventListener("DOMContentLoaded", () => {
-    const b = document.getElementById("theme");
-    if (b) b.addEventListener("click", cycle);
-    if (window.I18N) I18N.onChange(apply);
     apply();
   });
-  window.Theme = { apply, cycle, mode, isNight, sun, onChange: f => hooks.push(f) };
+  window.Theme = { apply, set, mode, ORDER, MODES, isNight, sun, onChange: f => hooks.push(f) };
 })();
