@@ -36,6 +36,7 @@ window.Compass = (() => {
     value = norm(h + DECL + turn);
     at = Date.now();
     if (hook) hook(value);
+    window.dispatchEvent(new CustomEvent("compass", { detail: value }));       // the flat map (app.js)
   }
 
   function listen() {

@@ -161,8 +161,9 @@ function restWatch() {
   navigator.geolocation.clearWatch(me.watchId);
   me.watchId = null;
 }
-setInterval(restWatch, 5000);
+setInterval(() => { restWatch(); syncCompass(); }, 5000);
 document.addEventListener("visibilitychange", () => {
+  syncCompass();
   if (document.hidden) restWatch();
   else if (tripOn() || mapShown() || (place.from && place.from.gps)) startWatch();
 });
@@ -211,7 +212,32 @@ function smoothFix(fix) {
 }
 
 // direction arrow: the phone's own heading when moving, else the bearing of the last few metres; a plain dot when standing
-let headFrom = null;
+let headFrom = null, dirAt = 0, rot = 0;
+function turnDot(h) {
+  const el = me.dot && me.dot.getElement() && me.dot.getElement().querySelector(".me-dot");
+  if (!el) return;
+  if (h === null) { el.classList.remove("dir"); return; }
+  dirAt = Date.now();
+  rot += Compass.diff(h, rot);                              // the short way round
+  el.classList.add("dir");
+  el.style.transform = `rotate(${rot}deg)`;
+}
+// compass on the flat map: only while the map is on the screen, about 4 turns a second and not for hand tremble
+const flatMap = () => phone() && mapShown() && !document.hidden && !tripOn();
+function syncCompass() {
+  if (!window.Compass || tripOn() || !phone()) return;
+  if (!flatMap()) Compass.stop();
+  else if (!Compass.needsTap()) Compass.request();          // iPhone: allowed earlier (in a trip or by the locate button)
+  if (Date.now() - dirAt > 6000) turnDot(null);             // direction unknown: a plain dot
+}
+let turnAt = 0;
+window.addEventListener("compass", e => {
+  const now = Date.now();
+  if (now - turnAt < 250 || !flatMap()) return;
+  if (now - dirAt < 3000 && Math.abs(Compass.diff(e.detail, rot)) < 5) { dirAt = now; return; }
+  turnAt = now;
+  turnDot(e.detail);
+});
 function setHeading(p) {
   const raw = p.raw || p;
   let h = null;
@@ -222,11 +248,9 @@ function setHeading(p) {
   }
   if (!headFrom || Planner.dist(headFrom.lat, headFrom.lon, p.lat, p.lon) > 8) headFrom = { lat: p.lat, lon: p.lon };
   if (raw.speed != null && raw.speed < 0.5) h = null;      // standing still
-  const el = me.dot && me.dot.getElement() && me.dot.getElement().querySelector(".me-dot");
-  if (!el) return;
-  if (h === null) { if (raw.speed != null && raw.speed < 0.5) el.classList.remove("dir"); return; }
-  el.classList.add("dir");
-  el.style.transform = `rotate(${h}deg)`;
+  if (window.Compass && Compass.heading() !== null && !(raw.speed > 3)) return;      // on foot the compass knows better
+  if (h !== null) turnDot(h);
+  else if (raw.speed != null && raw.speed < 0.5) turnDot(null);
 }
 
 // the dot glides to the new position instead of jumping (about a second, like a navigator)
@@ -273,6 +297,7 @@ function renderPick() {
 }
 $("me").onclick = () => {
   startWatch(true);
+  if (window.Compass && phone()) Compass.request();          // iPhone asks for the compass only after a tap
   if (window.Follow && Follow.active()) Follow.recenter();
   if (me.pos) map.setView([me.pos.lat, me.pos.lon], Math.max(map.getZoom(), 16));
   else waitFix(10000).then(p => p && map.setView([p.lat, p.lon], 16));
@@ -313,6 +338,7 @@ function setNext(on, p) {
   $("form").classList.toggle("has-next", on);
   if (!on || p) { place.next = p || null; $("next").value = placeName(p); }
   hideSugg("next");
+  drawPins();
   if (window.Saved) Saved.updateStar();
 }
 $("next-add").onclick = () => { setNext(true); $("next").focus(); };
@@ -691,6 +717,7 @@ const View = {
     if (v !== "search") for (const w of ["from", "to", "next"]) hideSugg(w);
     Stops.close();
     if (mapShown()) startWatch(); else restWatch();
+    syncCompass();
     if (window.Saved) Saved.closeHist && Saved.closeHist();
     renderRoute();
     setTimeout(() => {
@@ -844,6 +871,13 @@ function pt(s, plan) {
 function drawJourney(j, plan, passed) {
   routeLayer.clearLayers();
   if (!j) return;
+  drawLegs(j, plan, passed);
+  if (plan || !lastPlan || !lastPlan.next) return;          // a trip under way shows its own part only
+  const s = secondPart(lastPlan);                           // the way on to the last place
+  if (s) drawLegs(s.walk ? { legs: [{ type: "walk", from: "orig", to: "dest", path: lastPlan.next.plan.walk.path }] } : s.j, lastPlan.next.plan);
+}
+
+function drawLegs(j, plan, passed) {
   j.legs.forEach((l, li) => {
     if (l.type === "walk") {
       L.polyline(l.path || [pt(l.from, plan), pt(l.to, plan)], { color: "#6366f1", weight: 5, opacity: .9, dashArray: "1 9", lineCap: "round" }).addTo(routeLayer);
@@ -867,7 +901,9 @@ const panelH = () => (matchMedia("(max-width: 760px)").matches && !document.body
 new ResizeObserver(() => document.documentElement.style.setProperty("--panel-h", panelH() + "px")).observe($("panel"));
 
 function fitAll() {
-  map.invalidateSize();
+  if (phone() && !mapShown() && !tripOn()) return;          // the map is covered: it is fitted when it opens
+  map.stop();
+  map.invalidateSize({ animate: false });
   const b = L.latLngBounds([]);
   routeLayer.eachLayer(l => l.getBounds ? b.extend(l.getBounds()) : l.getLatLng && b.extend(l.getLatLng()));
   pinLayer.eachLayer(l => b.extend(l.getLatLng()));
@@ -877,7 +913,7 @@ function fitAll() {
     top = $("route-top").getBoundingClientRect().bottom + 24;
     bottom = $("route-sheet").offsetHeight + 24;
   }
-  if (b.isValid()) map.fitBounds(b, { paddingTopLeft: [30, top], paddingBottomRight: [30, bottom], maxZoom: 16 });
+  if (b.isValid()) map.fitBounds(b, { paddingTopLeft: [30, top], paddingBottomRight: [30, bottom], maxZoom: 16, animate: false });
 }
 
 // ---------------------------------------------------------------- footer + language / theme changes

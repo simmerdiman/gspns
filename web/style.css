@@ -394,7 +394,7 @@ body.following #map-wrap, body:not(.following) #map-wrap { bottom: calc(0px - va
 /* my position: a dot, or an arrow pointing where I am moving */
 .me-mark { background: none; border: 0; }
 .me-dot { width: 26px; height: 26px; border-radius: 50%; background: #4f46e5; border: 3px solid #fff; box-shadow: 0 2px 8px #0005;
-  display: flex; align-items: center; justify-content: center; transition: transform .6s ease; }
+  display: flex; align-items: center; justify-content: center; transition: transform .3s linear; }
 .me-dot svg { width: 16px; height: 16px; fill: #fff; stroke: none; opacity: 0; transition: opacity .3s; }
 .me-dot.dir svg { opacity: 1; }
 
